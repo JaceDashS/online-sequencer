@@ -43,6 +43,7 @@ Start-Process cmd -ArgumentList '/c npm run bench -- session --duration 3h > tmp
 ## Method
 
 - React만 프로파일링 빌드(`react-dom/profiling`)로 바꾼 운영 빌드를 `vite preview`로 제공한다. 배포 빌드보다 React가 조금 느리다.
+- 프로파일링 빌드의 React는 마운트와 언마운트마다 `performance.measure` 항목을 남기고 지우지 않는다. 측정 코드는 상태를 읽을 때마다 `performance.clearMeasures()`로 비운다.
 - Chromium을 직접 띄우고 CDP로 붙는다. Playwright가 실행한 페이지는 창을 최소화해도 `visible`이라, 숨김 구간에는 Playwright를 떼고 순수 CDP로 최소화한다. 이때 `document.visibilityState`가 실제로 `hidden`이 된다.
 - 다른 창에 가려진 것은 숨김으로 보지 않는다(`--disable-backgrounding-occluded-windows`). 타이머 제한은 브라우저 기본값이다.
 - 일반 측정은 음소거한다. `background`와 `session`은 소리가 나는 탭의 동작을 재야 하므로 음소거하지 않고, 마스터 음량 0.02의 프로젝트를 쓴다.

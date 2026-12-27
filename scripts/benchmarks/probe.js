@@ -256,6 +256,9 @@
       return longTasks.filter((task) => task.start < time).map((task) => task.duration);
     },
     snapshot() {
+      // 프로파일링 빌드의 React는 마운트와 언마운트마다 `performance.measure`를 남기고 지우지 않는다.
+      // 읽는 곳이 없으므로 표본마다 비워 긴 실행에서 쌓이지 않게 한다.
+      performance.clearMeasures();
       return {
         activeBufferSources: sources.bufferStarted - sources.bufferEnded,
         activeOscillators: sources.oscillatorStarted - sources.oscillatorEnded,
