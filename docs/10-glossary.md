@@ -74,14 +74,14 @@ Pulses per quarter note (PPQN) specifies how many MIDI ticks make up one quarter
 ## Host Token
 
 - Definition: The per-room credential used by a hosting client for room management and re-registration.
-- Code: `hostTokenStore`, `SignalingClient`.
+- Code: `hostTokenStore`, `SignalingClient`, `roomApi`.
 - Notes: Distinct from the signed-in account session and its CSRF token.
 - Related documentation: [Collaboration Contract](specs/collaboration/13-server-api.md).
 
 ## Signaling Heartbeat
 
 - Definition: The message the signaling server sends on every open connection at the interval announced by `connected`. The app never answers it; long silence means the connection is lost.
-- Code: `heartbeatSeconds` and the silence check in `SignalingClient.connect`.
+- Code: `heartbeatSeconds` and the silence check in `SilenceWatch`.
 - Related documentation: [Signaling Silence](specs/collaboration/14-connection-flow.md#signaling-silence).
 
 ## Lookahead Ledger

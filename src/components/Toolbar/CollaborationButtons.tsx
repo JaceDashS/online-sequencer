@@ -3,7 +3,7 @@ import { confirmSoundLoss, confirmStopSending } from '../../core/sounds/soundLos
 import React, { useState, useRef, useEffect } from 'react';
 import styles from './CollaborationButtons.module.css';
 import { CollaborationManager } from '../../core/sync/CollaborationManager';
-import type { ServerToClientMessage } from '../../core/sync/SignalingClient';
+import type { ServerToClientMessage } from '../../core/sync/signalingMessages';
 import { getCollaborationManager, setCollaborationManager } from '../../core/sync/collaborationSession';
 import { getOrCreateClientId } from '../../core/sync/utils/uuid';
 import type { ConnectionState } from '../../core/sync/types/p2p';

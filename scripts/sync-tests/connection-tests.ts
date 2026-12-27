@@ -192,9 +192,12 @@ test('a rejected signaling handler does not leak an unhandled rejection', async 
 
 const ok = (body: object): IHttpResponse => ({ ok: true, status: 200, json: async () => body, text: async () => '' });
 
+/** 열림 상태를 흉내 내려고 소켓 계층의 내부에 접근한다. */
+const socketOf = (client: SignalingClient) => (client as unknown as { socket: { ws: { send(data: string): void } | null } }).socket;
+
 function signalingClient(reply: (request: { action: string }) => object | null) {
   const client = new SignalingClient();
-  Object.assign(client, {
+  Object.assign(socketOf(client), {
     isConnected: true,
     ws: { readyState: 1, close() {}, send(data: string) {
       const response = reply(JSON.parse(data));
@@ -249,8 +252,8 @@ test('a late room deletion does not clear the next hosting session', async () =>
     client.disconnect();
     token = 'new';
     const next = signalingClient(register);
-    Object.assign(client, { isConnected: true, ws: (next as unknown as { ws: unknown }).ws });
-    (client as unknown as { ws: { send(data: string): void } }).ws.send = data => {
+    Object.assign(socketOf(client), { isConnected: true, ws: socketOf(next).ws });
+    socketOf(client).ws!.send = data => {
       if (JSON.parse(data).action === 'register') queueMicrotask(() =>
         (client as unknown as { handleMessage(m: object): void }).handleMessage({ action: 'registered', roomCode: '2222' }));
     };

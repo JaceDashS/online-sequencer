@@ -70,8 +70,8 @@ flowchart LR
 | 서버 생존 | `{API}/health` | `src/core/notices/serviceNotices.ts` |
 | 공지 | `{API}/notices?app=41` | `src/core/notices/serviceNotices.ts` |
 | 로그인 확인 | `{API}/auth/session` | `src/core/auth/jaceSession.ts` |
-| 협업 REST | `{API}/online-sequencer/rooms...` | `src/core/sync/SignalingClient.ts` |
-| 협업 WebSocket | `wss://{API host}/online-sequencer/signaling` | `src/core/sync/SignalingClient.ts` |
+| 협업 REST | `{API}/online-sequencer/rooms...` | `src/core/sync/roomApi.ts` |
+| 협업 WebSocket | `wss://{API host}/online-sequencer/signaling` | `src/core/sync/signalingSocket.ts` |
 | QA 서버 확인 (개발 전용) | `{API}/health` | `src/pages/QaPage.tsx` |
 
 ---

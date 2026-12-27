@@ -56,7 +56,7 @@ Audio uses two clocks on purpose. Do not mix them:
 - Design docs: `docs/design/playback/15-playback-architecture.md` (index of the related designs), plus `docs/design/audio/`.
 
 ### Collaboration (`src/core/sync/`)
-- `SignalingClient` talks REST and WebSocket to the jace-s signaling server, and `WebRTCManager` handles the DataChannels. Peers form a host-centered star topology; the host authorizes with a per-room `hostToken` (`hostTokenStore`).
+- `SignalingClient` holds the room session with the jace-s signaling server (`roomApi` makes the REST calls, `signalingSocket` owns the WebSocket), and `WebRTCManager` handles the DataChannels. Peers form a host-centered star topology; the host authorizes with a per-room `hostToken` (`hostTokenStore`).
 - `SyncManager` subscribes to the store events and broadcasts changes. It applies remote changes through the same store actions, and `ConflictResolver` / `messageIdentity` stop echoes and resolve conflicts. When a peer joins, it receives a full initial-state snapshot and loads it with `setProject` and migration.
 - Contract and protocol: `docs/specs/collaboration/`.
 

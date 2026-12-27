@@ -1,6 +1,8 @@
 # Connection Lifetime
 
-[SignalingClient.connect](../../../src/core/sync/SignalingClient.ts)는 진행 중인 연결 요청을 공유한다. 소켓 생성 전부터 타이머를 시작하며, 열림 이벤트와 이미 열린 소켓의 즉시 처리는 같은 완료 함수를 호출한다. `disconnect`는 재연결을 해제하고 이전 콜백을 무효화한다. 늦게 도착한 소켓은 닫는다.
+[SignalingSocket.connect](../../../src/core/sync/signalingSocket.ts)는 진행 중인 연결 요청을 공유한다. 소켓 생성 전부터 타이머를 시작하며, 열림 이벤트와 이미 열린 소켓의 즉시 처리는 같은 완료 함수를 호출한다. `disconnect`는 재연결을 해제하고 이전 콜백을 무효화한다. 늦게 도착한 소켓은 닫는다.
+
+[SignalingClient](../../../src/core/sync/SignalingClient.ts)는 방 세션과 수신 함수를 갖고, 소켓의 수명은 `SignalingSocket`, 방 REST 요청은 [roomApi](../../../src/core/sync/roomApi.ts)에 맡긴다. 의존은 `SignalingClient`에서 나가는 한 방향이며 `SignalingSocket`은 생성자에 받은 `SignalingRoom`(룸 코드, 복원, 수신)으로만 방을 안다. 메시지 타입은 [signalingMessages](../../../src/core/sync/signalingMessages.ts)에 있다.
 
 ```mermaid
 flowchart LR
@@ -165,7 +167,7 @@ flowchart LR
 
 - Input: `connected`의 `data.heartbeatSeconds`와 이후 수신 시각
 - Output: 연결 상실 판단
-- Code: [SignalingClient.connect](../../../src/core/sync/SignalingClient.ts)
+- Code: [SilenceWatch](../../../src/core/sync/silenceWatch.ts), [SignalingSocket](../../../src/core/sync/signalingSocket.ts) `handleData`
 
 감시 타이머는 연결마다 하나이며 마지막 메시지 시각을 기준으로 다음 검사를 예약한다. 예약보다 1초 넘게 늦게 실행되면 2초를 한 번 더 기다린다. 상실로 판단하면 `onclose`를 기다리지 않고 종료 함수를 호출한다. 종료한 연결의 이벤트와 타이머는 무효다. 새 연결을 만들기 전에 남아 있는 이전 연결도 버린다.
 
@@ -184,7 +186,7 @@ flowchart LR
 
 - Input: 연결 종료, 방 복원 결과, `online` 이벤트
 - Output: 다음 연결 시도와 `onAwayChange`
-- Code: [SignalingClient](../../../src/core/sync/SignalingClient.ts) `scheduleReconnect`, `restoreInTurn`, [RoomPanel](../../../src/components/Toolbar/RoomPanel.tsx)
+- Code: [SignalingSocket](../../../src/core/sync/signalingSocket.ts) `scheduleReconnect`, `restoreInTurn`, [RoomPanel](../../../src/components/Toolbar/RoomPanel.tsx)
 
 룸 코드가 있으면 횟수 제한 없이 간격을 30초까지 늘린다. 방 복원이 끝나야 간격을 처음으로 돌린다. 복원 콜백이 오류를 던지면 연결을 닫고 다시 예약한다. 복원은 한 번에 하나만 실행해 등록 요청이 겹치지 않는다. 게스트의 재참가 거절과 409·429 거절은 `CollaborationManager`가 처리하므로 다시 시도하지 않는다. 첫 등록이 실패하면 룸 코드를 지운다. `disconnect`는 타이머와 `online` 구독을 해제한다.
 

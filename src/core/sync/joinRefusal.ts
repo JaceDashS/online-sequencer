@@ -2,7 +2,7 @@
  * 참가가 거절됐을 때 게스트에게 보여줄 이유와 다음 할 일입니다.
  * 서버가 보내는 방 정보와 `roomApiErrors.ts`의 에러 코드만 씁니다.
  */
-import type { RoomInfo } from './SignalingClient';
+import type { RoomInfo } from './signalingMessages';
 import { RoomApiError } from './roomApiErrors';
 
 export const JOIN_NOT_ALLOWED = 'The host is not letting people in yet. Ask the host to press Allow, then press Join again.';

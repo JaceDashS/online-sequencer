@@ -2,7 +2,7 @@
 
 **Document Version**: 2.0  
 **Software Version**: 0.1.0  
-**Last Updated**: 2026-11-03
+**Last Updated**: 2026-12-27
 
 > 2026-11-03에 `src/core/sync`의 실제 클래스와 공개 메서드 기준으로 다시 작성했습니다. 시그니처는 요약이며, 정확한 타입은 소스를 따릅니다.
 
@@ -13,7 +13,10 @@
 ```mermaid
 graph LR
     UI[CollaborationButtons] --> CM[CollaborationManager]
-    CM --> SC[SignalingClient<br/>REST + WebSocket]
+    CM --> SC[SignalingClient<br/>방 세션]
+    SC --> RA[roomApi<br/>REST]
+    SC --> SS[SignalingSocket<br/>WebSocket]
+    SS --> SW[SilenceWatch]
     CM --> WM[WebRTCManager<br/>호스트·게스트 공용]
     CM --> SM[SyncManager]
     SM --> CR[ConflictResolver]
@@ -24,7 +27,11 @@ graph LR
 | 클래스 | 파일 | 역할 |
 |---|---|---|
 | `CollaborationManager` | `CollaborationManager.ts` | 화면이 쓰는 진입점. 호스팅·참가·종료, 시그널링 메시지를 WebRTC로 연결 |
-| `SignalingClient` | `SignalingClient.ts` | 방 REST API와 WebSocket 시그널링, hostToken 관리 |
+| `SignalingClient` | `SignalingClient.ts` | 방 등록·참가·퇴장, hostToken 보관, 수신 함수 |
+| 방 REST 함수 | `roomApi.ts` | 방 생성(CSRF 재시도)·조회·조인 허용·강퇴·삭제 요청. 상태 없음 |
+| `SignalingSocket` | `signalingSocket.ts` | WebSocket 연결·제한 시간·재연결·away 상태·전송 |
+| `SilenceWatch` | `silenceWatch.ts` | heartbeat 침묵 감시 |
+| 메시지 타입 | `signalingMessages.ts` | 시그널링 메시지와 방 정보의 형태 |
 | `WebRTCManager` | `WebRTCManager.ts` | `isHost`에 따라 호스트(여러 게스트) 또는 게스트(호스트 1개) 연결 관리 |
 | `SyncManager` | `SyncManager.ts` | 프로젝트 변경을 P2P 메시지로 주고받고 적용 |
 | `ConflictResolver` | `ConflictResolver.ts` | 같은 대상의 동시 변경 충돌 감지·해결 |

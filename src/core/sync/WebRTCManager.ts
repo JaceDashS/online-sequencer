@@ -10,7 +10,7 @@ import { canTransferSounds, SOUND_CHANNEL, type SoundChannel } from './soundTran
 import { generateUUID } from './utils/uuid';
 import { showWarning } from '../../utils/toastStore';
 import { getIceServers } from './config/iceServers';
-import type { SignalingMessage } from './SignalingClient';
+import type { SignalingMessage } from './signalingMessages';
 import type { P2PMessage, PeerInfo, ConnectionState } from './types/p2p';
 
 type OutboundSignalingMessage = Omit<SignalingMessage, 'roomCode' | 'timestamp'>;

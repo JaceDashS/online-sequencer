@@ -11,7 +11,7 @@ import {
 } from '../../src/core/sync/presence';
 import { notifyRoomChange } from '../../src/core/sync/collaborationSession';
 import type { P2PMessage, ConnectionState } from '../../src/core/sync/types/p2p';
-import type { ServerToClientMessage } from '../../src/core/sync/SignalingClient';
+import type { ServerToClientMessage } from '../../src/core/sync/signalingMessages';
 import { getRoomRefusal, describeJoinError, JoinRejectedError, JOIN_NOT_ALLOWED, JOIN_ROOM_EXPIRED, JOIN_ROOM_FULL } from '../../src/core/sync/joinRefusal';
 import { RoomApiError, createRoomApiError } from '../../src/core/sync/roomApiErrors';
 import { buildInviteLink, captureInviteCode, clearInviteCode, getInviteCode } from '../../src/core/sync/inviteLink';

@@ -11,7 +11,9 @@
 이 저장소는 콜라보레이션 클라이언트를 관리한다. 현재 서버 런타임, 라우트 핸들러, 임시 서버 패키지는 포함하지 않는다.
 
 **클라이언트 구현:**
-- `src/core/sync/SignalingClient.ts`: HTTP 룸 API와 WebSocket 시그널링
+- `src/core/sync/SignalingClient.ts`: 방 세션(등록·참가·퇴장)과 시그널링 수신
+- `src/core/sync/roomApi.ts`: HTTP 룸 API
+- `src/core/sync/signalingSocket.ts`: WebSocket 시그널링 연결
 - `src/core/sync/WebRTCManager.ts`: WebRTC PeerConnection과 DataChannel 처리
 - `src/core/sync/SyncManager.ts`: 프로젝트 상태와 트랜스포트 동기화
 - `src/transport/`: Web과 Electron 트랜스포트 추상화

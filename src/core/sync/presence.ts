@@ -4,7 +4,7 @@
  * 게스트는 자기 상태(`presence`)만 호스트에 보내고, 호스트는 전체 명단(`presence-roster`)을 게스트에게 보냅니다.
  * 이 두 타입을 모르는 이전 클라이언트는 메시지를 무시합니다.
  */
-import type { ServerToClientMessage } from './SignalingClient';
+import type { ServerToClientMessage } from './signalingMessages';
 import type { ConnectionState, P2PMessage } from './types/p2p';
 import { subscribeRoom } from './collaborationSession';
 import { generateUUID } from './utils/uuid';

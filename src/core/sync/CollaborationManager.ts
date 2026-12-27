@@ -3,11 +3,8 @@
  * SignalingClient와 WebRTCManager를 통합하여 전체 콜라보레이션 기능을 관리합니다.
  */
 
-import {
-  SignalingClient,
-  type ServerToClientMessage,
-  type SignalingMessage,
-} from './SignalingClient';
+import { SignalingClient } from './SignalingClient';
+import type { ServerToClientMessage, SignalingMessage } from './signalingMessages';
 import { WebRTCManager } from './WebRTCManager';
 import { SyncManager } from './SyncManager';
 import { SoundTransfer } from './soundTransfer';

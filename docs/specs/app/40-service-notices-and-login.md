@@ -19,7 +19,7 @@ Online Sequencer는 jace-s에 정식 앱 ID **4**로 등록되어 있습니다. 
   - `src/core/auth/jaceSession.ts`: 로그인 세션·CSRF
   - `src/components/Toolbar/AccountButton.tsx`: 로그인 버튼
   - `src/utils/apiConfig.ts`: 주소·앱 ID·로그인 허용 호스트
-  - `src/core/sync/SignalingClient.ts`: 방 요청의 hostToken·CSRF
+  - `src/core/sync/roomApi.ts`: 방 요청의 hostToken·CSRF (토큰 보관은 `SignalingClient.ts`)
 
 ---
 
