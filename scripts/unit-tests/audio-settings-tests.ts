@@ -147,6 +147,25 @@ async function run(): Promise<void> {
     assert.equal(allowPermission({ ...base, permission: 'clipboard-sanitized-write', url: 'https://example.com/' }, file), true);
   });
 
+  test('the input meter reuses one audio context and releases the stream', async () => {
+    const { monitorStream } = await import('../../src/core/audio/micMonitor');
+    const log: string[] = [];
+    class Context {
+      constructor() { log.push('create'); }
+      createAnalyser() { return { fftSize: 0 }; }
+      createMediaStreamSource() { return { connect() {}, disconnect() { log.push('disconnect'); } }; }
+      resume() { log.push('resume'); return Promise.resolve(); }
+      suspend() { log.push('suspend'); return Promise.resolve(); }
+    }
+    Object.assign(globalThis, { AudioContext: Context });
+    const stream = () => ({ getTracks: () => [{ stop: () => log.push('stop') }] }) as unknown as MediaStream;
+    monitorStream(stream()).stop();
+    monitorStream(stream()).stop();
+    Reflect.deleteProperty(globalThis, 'AudioContext');
+    const cycle = ['resume', 'stop', 'disconnect', 'suspend'];
+    assert.deepEqual(log, ['create', ...cycle, ...cycle]);
+  });
+
   let failed = 0;
   for (const { name, fn } of tests) {
     try {

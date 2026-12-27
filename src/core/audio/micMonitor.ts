@@ -21,12 +21,16 @@ export async function openMicrophone(
   }
 }
 
+// Chromium은 닫은 AudioContext를 놓지 않으므로 하나를 만들어 다시 쓰고, 쓰지 않을 때는 멈춰 둔다.
+let monitorContext: AudioContext | null = null;
+
 export function monitorStream(stream: MediaStream): MicMonitor {
-  const context = new AudioContext();
+  const context = monitorContext ??= new AudioContext();
   const analyser = context.createAnalyser();
   analyser.fftSize = 1024;
   const data = new Float32Array(analyser.fftSize);
-  context.createMediaStreamSource(stream).connect(analyser);
+  const input = context.createMediaStreamSource(stream);
+  input.connect(analyser);
   void context.resume().catch(() => {});
   return {
     stream,
@@ -38,7 +42,8 @@ export function monitorStream(stream: MediaStream): MicMonitor {
     },
     stop() {
       for (const track of stream.getTracks()) track.stop();
-      void context.close().catch(() => {});
+      input.disconnect();
+      void context.suspend().catch(() => {});
     },
   };
 }

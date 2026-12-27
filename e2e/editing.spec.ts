@@ -23,6 +23,44 @@ async function expectStarts(page: Page, first: number, second: number) {
   await expect(note(page, 64)).toHaveAttribute('data-note-start', String(second));
 }
 
+// Chromium은 닫은 AudioContext를 페이지가 끝날 때까지 놓지 않으므로, 편집 창을 열 때마다 새로 만들면 쌓인다.
+test('reopening the editor previews notes without creating another audio context', async ({ page }) => {
+  await page.addInitScript(() => {
+    const counts = { contexts: 0, starts: 0 };
+    Object.assign(window, { __audio: counts });
+    const Native = window.AudioContext;
+    window.AudioContext = class extends Native {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        counts.contexts += 1;
+      }
+    };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      counts.starts += 1;
+      start.apply(this, args);
+    };
+  });
+  const audio = () => page.evaluate(() => ({ ...(window as unknown as { __audio: { contexts: number; starts: number } }).__audio }));
+  await importQaProject(page);
+
+  const previewInEditor = async () => {
+    const before = (await audio()).starts;
+    await clip(page, 'qa-short-1').dblclick();
+    await note(page, 60).scrollIntoViewIfNeeded();
+    await note(page, 60).click();
+    await expect.poll(async () => (await audio()).starts).toBeGreaterThan(before);
+    await page.getByRole('button', { name: '×', exact: true }).and(page.locator(':not([title])')).click();
+    await expect(page.locator('[data-note-pitch]')).toHaveCount(0);
+  };
+
+  await previewInEditor();
+  const { contexts } = await audio();
+  await previewInEditor();
+  await previewInEditor();
+  expect((await audio()).contexts).toBe(contexts);
+});
+
 test('modifier chords do not trigger the plain letter shortcuts', async ({ page }) => {
   await importQaProject(page);
   await clip(page, 'qa-short-1').click();

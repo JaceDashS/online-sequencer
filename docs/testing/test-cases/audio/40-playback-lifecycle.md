@@ -32,6 +32,20 @@
 - Test: [audio-engine-lifecycle-tests.ts](../../../../scripts/unit-tests/audio-engine-lifecycle-tests.ts) — 100 deleted track cycles release nodes effects voices and gates while preserving other tracks and previews · deleted track decode cannot recreate nodes after same ID reuse and unrelated retries survive
 - Test: [playback-live-edit-tests.ts](../../../../scripts/unit-tests/playback-live-edit-tests.ts) — track deletion and stopped project replacement release stale audio resources
 
+## Reopening The Editor
+
+- Input: QA 프로젝트의 파트를 편집 창으로 세 번 열고 그때마다 노트를 눌러 듣는다.
+- Steps: 창을 닫고 다시 연다.
+- Result: 음원은 매번 시작하고 `AudioContext`는 첫 번째 이후 늘지 않는다.
+- Test: [editing.spec.ts](../../../../e2e/editing.spec.ts) — reopening the editor previews notes without creating another audio context
+
+## Suspended Preview Context
+
+- Input: 다시 쓰는 미리듣기 컨텍스트가 `suspended` 상태다.
+- Steps: `previewNote(60)`을 부른다.
+- Result: 컨텍스트를 다시 시작한다.
+- Test: [audio-engine-lifecycle-tests.ts](../../../../scripts/unit-tests/audio-engine-lifecycle-tests.ts) — a preview resumes a reused context that was suspended
+
 ## Repeated Preview Of The Same Pitch
 
 - Input: A piano key or note at MIDI 60 previewed twice within 10 ms (fast double click or a drag that returns to the same pitch).

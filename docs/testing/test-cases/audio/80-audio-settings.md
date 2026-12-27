@@ -99,3 +99,10 @@
 - Result: 앱의 페이지의 마이크와 출력 장치만 허용한다.
 - Test: [audio-settings-tests.ts](../../../../scripts/unit-tests/audio-settings-tests.ts) → "media permissions are limited to the app page"
 - Test: [electron-tests.ts](../../../../scripts/sync-tests/electron-tests.ts) → "the microphone is allowed for the app page only"
+
+## Reopening The Input Meter
+
+- Input: 입력 크기 표시를 켜고 끄기 두 번
+- Steps: `monitorStream`을 부르고 `stop`한다.
+- Result: `AudioContext`는 하나만 만들고, 끌 때마다 트랙을 멈추고 입력을 끊고 컨텍스트를 `suspend`한다.
+- Test: [audio-settings-tests.ts](../../../../scripts/unit-tests/audio-settings-tests.ts) → "the input meter reuses one audio context and releases the stream"

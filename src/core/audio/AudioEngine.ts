@@ -1121,6 +1121,8 @@ export class AudioEngine {
 
     const preset = resolveInstrument(instrument);
     if (!preset) return;
+    // 다시 쓰는 컨텍스트는 브라우저나 OS가 멈춰 두었을 수 있다.
+    if (this.context.state === 'suspended') void this.context.resume().catch(() => {});
     const gainValue = clamp(velocity / 127, 0, 1) * 0.7;
     if (preset.kind === 'synth') {
       this.fadeOutPreviewSource(midi, 10);

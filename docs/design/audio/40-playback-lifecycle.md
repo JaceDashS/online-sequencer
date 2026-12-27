@@ -30,6 +30,18 @@ flowchart LR
 
 [Specification](../../specs/audio/40-playback-lifecycle.md) · [Architecture](../playback/15-playback-architecture.md) · [Tests](../../testing/test-cases/audio/40-playback-lifecycle.md)
 
+## Preview Engine
+
+피아노 롤은 [previewAudioEngine.ts](../../../src/core/audio/previewAudioEngine.ts)의 엔진 하나로 미리듣기를 한다. 창을 닫으면 `dispose`하지 않고 `stopAll`로 소리와 대기 중인 요청만 지운다. Chromium 141은 `close()`한 `AudioContext`도 페이지가 끝날 때까지 놓지 않는다. 빈 페이지에서 만들고 닫기를 400번 하면 렌더러 전용 메모리가 17.8MB에서 105.9MB가 되고 하나도 수거되지 않았다. 창을 열 때마다 새로 만들면 그만큼 쌓인다.
+
+다시 쓰는 대가로 컨텍스트 하나와 한 번 미리 들은 음의 디코딩 샘플이 페이지에 남는다. 샘플은 전부 읽어도 29.2MB(48kHz)다. 창을 닫아도 컨텍스트는 재생 엔진처럼 멈추지 않는다. 브라우저나 OS가 멈춰 둔 컨텍스트는 `previewNote`가 다시 시작한다.
+
+버퍼 크기를 바꿀 때 재생 컨텍스트를 다시 만드는 것은 `latencyHint`를 바꿀 방법이 그것뿐이라 그대로다. 바꿀 때마다 닫힌 컨텍스트 하나가 남는다.
+
+- Input: 편집 창에서 노트를 눌러 들은 뒤 닫기를 세 번 반복
+- Steps: 처음에 만든 컨텍스트로 세 번 모두 미리듣기를 한다. 닫을 때마다 `stopAll`을 부른다.
+- Result: `AudioContext`는 늘지 않고 매번 소리가 예약된다.
+
 ## Transport Position
 
 [playbackTimeStore.ts](../../../src/utils/playbackTimeStore.ts)는 클럭이 돌 때만 Worker의 틱을 받는다. 멈춰 있을 때의 위치는 `setPlaybackTime`으로 메인 스레드만 정한다. Worker의 응답은 비동기라, 늦게 도착한 값을 받으면 저장소가 화면 상태와 어긋나고 다음 Play가 그 차이를 사용자 시킹으로 판단해 시작을 취소하기 때문이다.

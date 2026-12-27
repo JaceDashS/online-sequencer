@@ -33,7 +33,7 @@
 - `src/utils/debugLogger.ts`: Worker 종료 API 및 로깅 스위치
 - `src/utils/resourceCleanup.ts`: 전역 cleanup 함수
 - `src/pages/DawPage.tsx`: 페이지 전환 시 cleanup 호출
-- `src/components/MidiEditor/MidiEditor.tsx`: 컴포넌트 언마운트 시 cleanup
+- `src/components/MidiEditor/MidiEditor.tsx`: 컴포넌트 언마운트 시 미리듣기 엔진의 `stopAll` ([Preview Engine](../audio/40-playback-lifecycle.md#preview-engine))
 - `src/utils/audioPreload.ts`: 샘플 프리로드 진입점
 - `src/utils/audioLoadingStore.ts`: 샘플 로딩 상태 브로드캐스트
 
@@ -121,7 +121,7 @@ async dispose(): Promise<void> {
 
 #### 사용 위치
 
-- `MidiEditor.tsx`: 컴포넌트 언마운트 시 `useEffect` cleanup에서 호출
+- 편집 창은 `dispose`를 부르지 않는다. 미리듣기 엔진은 다시 쓴다([Preview Engine](../audio/40-playback-lifecycle.md#preview-engine)).
 
 ---
 

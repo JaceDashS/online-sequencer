@@ -27,7 +27,8 @@ import { EditorHeader } from './EditorHeader';
 import { PianoRoll } from './PianoRoll';
 import { EditorFooter, type VelocityPreview } from './EditorFooter';
 import { PlaybackPlayhead } from './PlaybackPlayhead';
-import { AudioEngine } from '../../core/audio/AudioEngine';
+import type { AudioEngine } from '../../core/audio/AudioEngine';
+import { previewAudioEngine } from '../../core/audio/previewAudioEngine';
 import type { DrawingNote, MidiEditorProps } from './MidiEditorTypes';
 import { DrumKeys } from './DrumKeys';
 import { DRUM_NOTES, getDrumKeyName } from './drumKeyNames';
@@ -56,17 +57,9 @@ const MidiEditor: React.FC<MidiEditorProps> = ({ partId, onClose, bpm, timeSigna
   });
 
   // AudioEngine for preview playback
-  const audioEngineRef = useRef<AudioEngine | null>(null);
-  useEffect(() => {
-    audioEngineRef.current = new AudioEngine();
-    return () => {
-      // Cleanup on unmount: dispose all audio resources
-      if (audioEngineRef.current) {
-        void audioEngineRef.current.dispose();
-        audioEngineRef.current = null;
-      }
-    };
-  }, []);
+  const audioEngineRef = useRef<AudioEngine | null>(previewAudioEngine);
+  // 창을 닫을 때는 소리만 멈춘다. Chromium은 닫은 AudioContext를 놓지 않으므로 dispose하면 열 때마다 하나씩 쌓인다.
+  useEffect(() => () => previewAudioEngine.stopAll(), []);
 
   // 계산 함수는 MidiEditorCalculations.ts에서 import
 

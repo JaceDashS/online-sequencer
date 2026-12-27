@@ -24,7 +24,7 @@
 ## Devices
 
 - 출력: `outputDevice`가 살아 있는 모든 컨텍스트(재생, 미리듣기)를 등록받아 `setSinkId`를 부른다. 컨텍스트를 새로 만들어도 같은 장치를 쓴다. `devicechange`마다 다시 맞춘다.
-- 입력: 창의 버튼을 눌렀을 때만 `getUserMedia`를 부른다. 저장한 장치를 `exact`로 열고, 없으면 시스템 마이크로 연다. 레벨은 전용 `AudioContext`의 `AnalyserNode`로 읽고 소리는 내보내지 않는다. 여는 동안 창이 닫히면 받은 트랙을 바로 멈춘다.
+- 입력: 창의 버튼을 눌렀을 때만 `getUserMedia`를 부른다. 저장한 장치를 `exact`로 열고, 없으면 시스템 마이크로 연다. 레벨은 전용 `AudioContext` 하나의 `AnalyserNode`로 읽고 소리는 내보내지 않는다. Chromium은 닫은 컨텍스트를 놓지 않으므로 [미리듣기 엔진](40-playback-lifecycle.md#preview-engine)처럼 다시 쓰고, 끝낼 때는 입력을 끊고 `suspend`한다. 여는 동안 창이 닫히면 받은 트랙을 바로 멈춘다.
 - MIDI: 창의 **Open MIDI input**은 창을 닫고 `requestMidiMenu`로 MIDI 메뉴를 연다.
 
 ## Heard Position

@@ -168,6 +168,17 @@ function createHarness(): Harness {
 
 const startedCount = (sources: FakeSource[]) => sources.filter((source) => source.started).length;
 
+test('a preview resumes a reused context that was suspended', async () => {
+  const { engine } = createHarness();
+  let resumed = 0;
+  Object.assign((engine as unknown as { context: object }).context, {
+    state: 'suspended', resume: () => { resumed += 1; return Promise.resolve(); },
+  });
+  void engine.previewNote(60);
+  await flush();
+  assert.equal(resumed, 1);
+});
+
 test('a track created muted routes its post-FX gate to the meter and master', async () => {
   const engine = new AudioEngine();
   const makeNode = () => {
