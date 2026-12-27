@@ -227,27 +227,80 @@ function clickWav(length: number): number[] {
   return [...bytes];
 }
 
+/** 표시 클릭의 간격 (초). 스트림 지연은 이보다 짧아야 합니다. */
+const MARKER_PERIOD = 0.1;
+
+interface Probe {
+  rate: number;
+  /** 표시 클릭이 도착한 컨텍스트 프레임과 그때의 지연 프레임 */
+  markers: [number, number][];
+  /** 바닥 신호까지 사라진 구간 [끝 프레임, 길이] */
+  silences: [number, number][];
+  /** 워크릿의 currentFrame이 128씩 늘지 않은 곳 [프레임, 어긋난 프레임 수] */
+  jumps: [number, number][];
+  /** 녹음 워크릿이 넘긴 묶음의 프레임 번호가 이어지지 않은 곳 [프레임, 어긋난 프레임 수] */
+  chunkGaps: [number, number][];
+  chunks: number;
+}
+
 /**
  * 마이크 대신 재생 컨텍스트의 MediaStreamDestination을 줍니다. 곡의 출력이 보정값만큼 늦게 들어오므로,
  * 바르게 보정하면 녹음한 클릭이 원래 클릭의 곡 위치에 놓입니다.
  *
- * 스트림을 거치며 생기는 지연은 스트림마다 다를 수 있습니다. 그래서 앱이 녹음하는 바로 그 소스 노드에
- * 시험의 워크릿을 함께 달아, 작은 표시 클릭이 실제로 얼마나 늦게 들어오는지 앱의 코드와 따로 잽니다.
+ * 스트림을 거치며 생기는 지연은 스트림마다 다르고 녹음하는 동안에도 늘 수 있습니다. 그래서 앱이 녹음하는
+ * 바로 그 소스 노드에 시험의 워크릿을 함께 달아, 작은 표시 클릭이 늦게 들어오는 정도를 앱의 코드와 따로
+ * 녹음 내내 잽니다.
  */
-const loopbackMicrophone = (page: Page, latency: { output: number; input: number }) => page.addInitScript(({ output, input }) => {
+const loopbackMicrophone = (page: Page, latency: { output: number; input: number }) => page.addInitScript(({ output, input, period }) => {
   Object.defineProperty(AudioContext.prototype, 'outputLatency', { configurable: true, get: () => output });
   /** Chromium에서 흔한 스트림 지연. 다르면 잰 값과의 차이를 결과에서 뺍니다. */
   const nominal = 992 / 48000;
-  Object.assign(window, { __nominal: nominal });
+  const probe: Probe = { rate: 0, markers: [], silences: [], jumps: [], chunkGaps: [], chunks: 0 };
+  Object.assign(window, { __nominal: nominal, __probe: probe });
+  const NativeWorkletNode = AudioWorkletNode;
+  window.AudioWorkletNode = class extends NativeWorkletNode {
+    constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+      super(context, name, options);
+      if (name !== 'recorder') return;
+      let next: number | null = null;
+      this.port.addEventListener('message', ({ data }) => {
+        if (!data.channels) return;
+        probe.chunks++;
+        if (next !== null && data.frame !== next) probe.chunkGaps.push([data.frame, data.frame - next]);
+        next = data.frame + data.channels[0].length;
+      });
+    }
+  };
   navigator.mediaDevices.getUserMedia = async () => {
     const paths = ['/src/core/audio/PlaybackController.ts'];
     const [controller] = await Promise.all(paths.map(path => import(/* @vite-ignore */ path)));
     const engine = controller.playbackController.getEngine();
     await engine.ensureRunning();
     const context = engine.getContext() as AudioContext;
-    const code = `registerProcessor('probe', class extends AudioWorkletProcessor { process(i) {
-      const d = i[0][0]; if (d) for (let k = 0; k < d.length; k++) if (d[k] > .04 && d[k] < .15) { this.port.postMessage(currentFrame + k); return false; }
-      return true; } })`;
+    probe.rate = context.sampleRate;
+    // 표시 클릭은 음의 값이라 곡의 클릭과 구별됩니다.
+    const code = `registerProcessor('probe', class extends AudioWorkletProcessor {
+      run = 0; zeros = 0; started = false; next = 0; frame = 0;
+      process(inputs) {
+        if (this.next && currentFrame !== this.next) this.port.postMessage({ jump: [currentFrame, currentFrame - this.next] });
+        this.next = currentFrame + 128;
+        // Chromium의 currentFrame은 잠시 멈췄다가 따라잡으므로 위치는 뒤로 가지 않게 셉니다.
+        this.frame = Math.max(this.frame + 128, currentFrame);
+        const data = inputs[0][0];
+        if (!data) return true;
+        for (let k = 0; k < data.length; k++) {
+          const value = data[k];
+          if (value < -.04 && value > -.09) { if (++this.run === 32) this.port.postMessage({ marker: this.frame + k - 31 }); }
+          else this.run = 0;
+          if (value === 0) this.zeros++;
+          else {
+            if (this.started && this.zeros >= 32) this.port.postMessage({ silence: [this.frame + k, this.zeros] });
+            this.zeros = 0; this.started = true;
+          }
+        }
+        return true;
+      }
+    })`;
     await context.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
     // 실제 마이크는 조용해도 계속 보내지만, 넣는 소리가 없는 MediaStreamDestination은 흐름을 멈춥니다.
     const floor = context.createConstantSource();
@@ -263,18 +316,24 @@ const loopbackMicrophone = (page: Page, latency: { output: number; input: number
     context.createMediaStreamSource = stream => {
       const source = createSource(stream);
       if (stream !== destination.stream) return source;
-      const node = new AudioWorkletNode(context, 'probe');
+      const node = new NativeWorkletNode(context, 'probe');
       source.connect(node);
       node.connect(context.destination);
-      // 곡의 첫 클릭보다 먼저 도착하며, 녹음에서 클릭으로 세는 크기보다 작습니다.
-      const sentAt = Math.round((context.currentTime + 0.15) * context.sampleRate);
-      const click = context.createBuffer(1, 48, context.sampleRate);
-      click.getChannelData(0).fill(0.08);
+      // 녹음에서 클릭으로 세는 크기보다 작게, 일정한 간격으로 되풀이합니다.
+      const frames = Math.round(period * context.sampleRate);
+      const click = context.createBuffer(1, frames, context.sampleRate);
+      click.getChannelData(0).fill(-0.06, 0, 96);
       const marker = context.createBufferSource();
       marker.buffer = click;
+      marker.loop = true;
       marker.connect(destination);
+      const sentAt = Math.round((context.currentTime + 0.05) * context.sampleRate);
       marker.start(sentAt / context.sampleRate);
-      node.port.onmessage = event => { Object.assign(window, { __pipeline: (event.data - sentAt) / context.sampleRate }); };
+      node.port.onmessage = ({ data }) => {
+        if (data.jump) probe.jumps.push(data.jump);
+        else if (data.silence) probe.silences.push(data.silence);
+        else probe.markers.push([data.marker, (data.marker - sentAt) % frames]);
+      };
       return source;
     };
     const [track] = destination.stream.getAudioTracks();
@@ -282,7 +341,7 @@ const loopbackMicrophone = (page: Page, latency: { output: number; input: number
     track.getSettings = () => ({ ...settings(), latency: input });
     return destination.stream;
   };
-}, latency);
+}, { ...latency, period: MARKER_PERIOD });
 
 /** 녹음한 조각에서 클릭이 시작하는 곡 위치(초)를 모두 찾습니다. */
 const clickPositions = (page: Page, trackName: string) => page.evaluate(async name => {
@@ -335,9 +394,19 @@ for (const bufferSize of [128, 2048]) {
         }
         await recordButton(page).click();
         await expectState(page, 'recording');
+        // 곡 위치를 스트림에 들어간 시각으로 옮기는 데만 씁니다. 녹음이 정한 위치는 쓰지 않습니다.
+        const base = await page.evaluate(async () => {
+          const path = '/src/core/audio/PlaybackController.ts';
+          const anchor = (await import(/* @vite-ignore */ path)).playbackController.getPlaybackAnchor();
+          return anchor.audioTime - anchor.timelineTime as number;
+        });
         // 반복은 온전한 둘째 회차까지, 그 밖에는 클릭 몇 개를 담을 만큼 녹음합니다.
         const passes = loop ? (6 - from) + 4 + 0.7 : 3.5;
         await page.waitForTimeout(passes * 1000);
+        const stoppedAt = await page.evaluate(async () => {
+          const path = '/src/core/audio/PlaybackController.ts';
+          return (await import(/* @vite-ignore */ path)).playbackController.getEngine().getCurrentTime() as number;
+        });
         await stopButton(page).click();
         await expectState(page, 'idle');
         await expect.poll(async () => (await stored(page)).length).toBeGreaterThan(1);
@@ -352,16 +421,35 @@ for (const bufferSize of [128, 2048]) {
           expect(take.duration).toBeCloseTo(4, 2);
           await expect(page.getByText('The last complete loop pass was kept.')).toBeVisible();
         } else expect(take.start).toBeCloseTo(from, 1);
-        const { pipeline, nominal } = await page.evaluate(() => {
-          const values = window as unknown as { __pipeline: number; __nominal: number };
-          return { pipeline: values.__pipeline, nominal: values.__nominal };
+        const { probe, nominal } = await page.evaluate(() => {
+          const values = window as unknown as { __probe: Probe; __nominal: number };
+          return { probe: values.__probe, nominal: values.__nominal };
         });
+        // 남은 회차는 끝에 닿은 마지막 회차입니다. 반복 구간은 2초에서 6초까지입니다.
+        const passOffset = loop ? Math.max(0, Math.floor((stoppedAt - base - 6) / 4)) * 4 : 0;
+        /** 그 클릭이 스트림을 거칠 때의 지연 (초) */
+        const delayAt = (position: number) => {
+          const arrival = (base + position + passOffset + OUTPUT_LATENCY + INPUT_LATENCY) * probe.rate;
+          const [at, frames] = probe.markers.reduce((best, marker) =>
+            Math.abs(marker[0] - arrival) < Math.abs(best[0] - arrival) ? marker : best);
+          expect(Math.abs(at - arrival) / probe.rate, 'a marker was measured next to the click').toBeLessThan(2 * MARKER_PERIOD);
+          return frames / probe.rate;
+        };
+        const delays = take.found.map(delayAt);
         // 스트림이 더 늦춘 만큼은 마이크 쪽의 알려지지 않은 지연이므로 뺍니다.
-        const errors = take.found.map(position =>
-          (position - 0.25 - Math.round(position - 0.25) - (pipeline - nominal)) * 1000);
+        const errors = take.found.map((position, index) =>
+          (position - 0.25 - Math.round(position - 0.25) - (delays[index] - nominal)) * 1000);
+        // 표시 클릭과 곡의 클릭이 겹치면 1ms 안쪽으로 흔들리므로 그보다 크게 바뀐 곳만 적습니다.
+        const changes = probe.markers.filter((marker, index) =>
+          index === 0 || Math.abs(marker[1] - probe.markers[index - 1][1]) > probe.rate / 1000)
+          .map(([at, frames]) => `${(frames / probe.rate * 1000).toFixed(3)} ms from ${(at / probe.rate - base).toFixed(2)} s`);
         info.annotations.push({ type: 'alignment', description: `${name}: ${errors.map(error => error.toFixed(2)).join(', ')} ms` });
         console.log(`[alignment] ${name}: clicks at ${take.found.map(position => position.toFixed(4)).join(', ')} s, errors ${
-          errors.map(error => error.toFixed(2)).join(', ')} ms, pipeline ${(pipeline * 1000).toFixed(3)} ms`);
+          errors.map(error => error.toFixed(2)).join(', ')} ms, stream delay at each click ${
+          delays.map(value => (value * 1000).toFixed(3)).join(', ')} ms
+[stream] ${name}: ${probe.rate} Hz, ${probe.markers.length} markers, delay ${changes.join('; ')}; inserted silences ${
+          JSON.stringify(probe.silences.map(([at, frames]) => [Number((at / probe.rate - base).toFixed(2)), frames]))}; recorder chunks ${
+          probe.chunks}, frame gaps ${JSON.stringify(probe.chunkGaps)}; worklet frame jumps ${JSON.stringify(probe.jumps)}`);
         expect(take.found.length).toBeGreaterThan(loop ? 3 : 2);
         for (const error of errors) expect(Math.abs(error)).toBeLessThan(5);
       });

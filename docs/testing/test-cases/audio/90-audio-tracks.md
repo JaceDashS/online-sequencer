@@ -338,6 +338,6 @@
 ## Alignment
 
 - Input: 곡의 클릭을 알려진 지연으로 되돌려 주는 스트림, 버퍼 128과 2048, 반복 유무, 처음과 중간
-- Steps: 같은 소스 노드에서 스트림 지연을 따로 재고, 녹음한 클릭의 곡 위치를 읽는다.
-- Result: 원래 클릭과 5ms 안에서 맞는다. 값은 [Microphone Recording](../../../benchmarks/70-microphone-recording.md)에 있다.
+- Steps: 같은 소스 노드에서 스트림 지연을 녹음 내내 따로 재고, 녹음한 클릭의 곡 위치를 읽는다.
+- Result: 클릭마다 그때의 스트림 지연을 빼면 원래 클릭과 5ms 안에서 맞는다. 지연이 녹음 도중에 늘어도 같고, 앱의 10ms 오차는 실패한다. 값은 [Microphone Recording](../../../benchmarks/70-microphone-recording.md)에 있다.
 - Test: [mic-recording.spec.ts](../../../../e2e/mic-recording.spec.ts) → "a recorded click lands on the original within 5 ms: buffer 128, no loop, from the start", "a recorded click lands on the original within 5 ms: buffer 128, no loop, from the middle", "a recorded click lands on the original within 5 ms: buffer 128, loop, from the start", "a recorded click lands on the original within 5 ms: buffer 128, loop, from the middle", "a recorded click lands on the original within 5 ms: buffer 2048, no loop, from the start", "a recorded click lands on the original within 5 ms: buffer 2048, no loop, from the middle", "a recorded click lands on the original within 5 ms: buffer 2048, loop, from the start", "a recorded click lands on the original within 5 ms: buffer 2048, loop, from the middle"
