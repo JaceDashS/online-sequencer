@@ -59,7 +59,15 @@ function listFiles(page: Page, root = 'picked'): Promise<Record<string, number>>
 const readProject = (page: Page, folder: string) => page.evaluate(async (name) => {
   const picked = await (await navigator.storage.getDirectory()).getDirectoryHandle('picked');
   const file = await (await picked.getDirectoryHandle(name)).getFileHandle('project.json');
-  return JSON.parse(await (await file.getFile()).text());
+  // File은 연 때의 파일을 가리킵니다. 읽기 전에 저장이 파일을 바꿔 놓으면 새 파일을 다시 엽니다.
+  for (;;) {
+    const snapshot = await file.getFile();
+    try {
+      return JSON.parse(await snapshot.text());
+    } catch (error) {
+      if ((error as DOMException).name !== 'NotReadableError') throw error;
+    }
+  }
 }, folder);
 
 async function openFileMenu(page: Page, entry: string): Promise<void> {
