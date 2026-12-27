@@ -15,8 +15,9 @@ async function openRoom(browser: Browser, peers: number) {
   const pages: Page[] = [];
   for (let i = 0; i < peers; i++) {
     const context = await browser.newContext(options);
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await signaling.install(context);
+    // 같은 출처에 다시 허용하면 목록이 바뀌므로, install이 허용한 마이크도 함께 적는다.
+    await context.grantPermissions(['microphone', 'clipboard-read', 'clipboard-write'], { origin: appOrigin });
     await context.addInitScript(() => {
       const Peer = window.RTCPeerConnection;
       const list: RTCPeerConnection[] = [];

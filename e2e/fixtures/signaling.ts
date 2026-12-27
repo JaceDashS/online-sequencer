@@ -1,5 +1,5 @@
 import { expect, type BrowserContext, type WebSocketRoute } from '@playwright/test';
-import { apiOrigin } from './origins';
+import { apiOrigin, appOrigin } from './origins';
 import { corsHeaders, routeLocalRequests } from './sequencer';
 
 const roomCode = '1234';
@@ -26,6 +26,9 @@ export function createSignalingFixture() {
     assertExpectedMessages() { expect(unexpected).toEqual([]); },
     async install(context: BrowserContext) {
       await routeLocalRequests(context);
+      // 마이크 권한이 있으면 Chromium이 후보 주소를 mDNS 이름으로 숨기지 않는다. 숨긴 상태에서는 같은 기기의
+      // 두 페이지가 드물게 상대의 확인 응답을 버려 연결이 끝까지 되지 않는다.
+      await context.grantPermissions(['microphone'], { origin: appOrigin });
       await context.addInitScript(() => {
         const NativePeerConnection = window.RTCPeerConnection;
         window.RTCPeerConnection = class extends NativePeerConnection {
