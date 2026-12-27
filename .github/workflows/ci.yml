@@ -11,7 +11,6 @@ permissions:
 
 jobs:
   verify:
-    # 현재 Playwright 버전이 Ubuntu 26.04를 지원하지 않는다.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -29,12 +28,33 @@ jobs:
       - run: npm run build
       - run: npm run test:integration
       - run: npm run electron:build:main
+
+  e2e:
+    # 현재 Playwright 버전이 Ubuntu 26.04를 지원하지 않는다.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      # 한 묶음이 실패해도 나머지 묶음의 결과를 끝까지 확인한다.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright
+          name: playwright-${{ matrix.shard }}
           path: .tmp/playwright/
           include-hidden-files: true
           if-no-files-found: ignore

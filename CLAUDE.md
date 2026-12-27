@@ -23,7 +23,7 @@ npm run test:store | test:history | test:sync | test:midi-all
 npm run test:e2e            # Playwright (Chromium); first run: npm run test:e2e:install
 ```
 
-CI (`.github/workflows/ci.yml`, Node 24) runs these in order: lint, build, test:integration, electron:build:main, test:e2e.
+CI (`.github/workflows/ci.yml`, Node 24) runs two kinds of jobs side by side: `verify` (lint, build, test:integration, electron:build:main in order) and `e2e` (test:e2e split into four `--shard` parts).
 
 ### Running a single test
 
