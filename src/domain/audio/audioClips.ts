@@ -191,6 +191,32 @@ export function joinContinuousClips(project: TimingSource, clips: readonly Audio
   return joined.map(chain => chain.clip);
 }
 
+/**
+ * 새 조각이 덮는 부분을 그 트랙의 다른 조각에서 덜어 냅니다. 다듬거나 둘로 나누거나 없애는 변경을 돌려줍니다.
+ */
+export function coverClips(
+  project: TimingSource, clips: readonly AudioClip[],
+  cover: Pick<AudioClip, 'trackId' | 'startTick' | 'durationSeconds'>, newId: () => string,
+): Array<{ before: AudioClip | null; after: AudioClip | null }> {
+  const from = clipStartSeconds(project, cover);
+  const to = from + cover.durationSeconds;
+  return clips.flatMap((clip): Array<{ before: AudioClip | null; after: AudioClip | null }> => {
+    const start = clipStartSeconds(project, clip);
+    const end = start + clip.durationSeconds;
+    if (clip.trackId !== cover.trackId || end <= from + JOIN_TOLERANCE_SECONDS || start >= to - JOIN_TOLERANCE_SECONDS) return [];
+    const kept: AudioClip[] = [];
+    if (from - start >= MIN_CLIP_SECONDS) {
+      kept.push(fitFades({ ...clip, durationSeconds: from - start, fadeOutSeconds: 0 }));
+    }
+    if (end - to >= MIN_CLIP_SECONDS) {
+      const right = trimClipStart(project, clip, to - start);
+      kept.push(fitFades({ ...right, id: kept.length ? newId() : clip.id, fadeInSeconds: 0 }));
+    }
+    if (!kept.length) return [{ before: clip, after: null }];
+    return kept.map(after => ({ before: after.id === clip.id ? clip : null, after }));
+  });
+}
+
 export const createAudioTrack = (name: string): Track => ({
   id: `track-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
   name, kind: 'audio', instrument: AUDIO_TRACK_INSTRUMENT, volume: 100 / 120, pan: 0, effects: [],

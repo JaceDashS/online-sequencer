@@ -1,9 +1,9 @@
 /**
  * 소리를 곡에 놓습니다. 파일 가져오기와 녹음이 함께 씁니다.
  */
-import { createAudioTrack, isAudioTrack, soundSeconds } from '../../domain/audio/audioClips';
+import { coverClips, createAudioTrack, isAudioTrack, soundSeconds } from '../../domain/audio/audioClips';
 import { MAX_TRACKS } from '../midi/importPlan';
-import { newClipId } from '../../store/actions/audioClipActions';
+import { getAudioClips, newClipId } from '../../store/actions/audioClipActions';
 import { addTracksByUser, editAudioClips } from '../../store/actions/userEdits';
 import { groupPartHistory } from '../../store/history/partHistory';
 import { findTrackById, getDocumentGeneration, getProject } from '../../store/projectState';
@@ -53,19 +53,50 @@ function place(sounds: StoredSound[], target: PlaceTarget): PlacedClip[] {
   }));
 }
 
+export interface Recording extends PlaceTarget {
+  wav: Blob;
+  name?: string;
+  /** 앞에 숨겨 두는 소리의 길이. 왼쪽 끝을 끌면 드러납니다. */
+  offsetSeconds?: number;
+  durationSeconds?: number;
+  /**
+   * 그 오디오 트랙에서 덮는 조각을 덜어 내고 놓습니다. 트랙이 사라졌으면 새로 만들지 않고 실패합니다.
+   */
+  replace?: boolean;
+}
+
+const gone = 'its track is no longer in the project.';
+
+/** 덮는 조각의 변경과 새 조각을 실행 취소 한 번으로 넣습니다. */
+function replaceWith(sound: StoredSound, recording: Recording): PlacedClip {
+  const track = audioTarget(recording.trackId);
+  if (!track) throw new AudioImportError(`The recording could not be added because ${gone}`);
+  const offsetSeconds = recording.offsetSeconds ?? 0;
+  const clip: AudioClip = {
+    id: newClipId(), trackId: track.id, soundId: sound.id, startTick: Math.max(0, Math.round(recording.startTick)),
+    offsetSeconds, durationSeconds: Math.min(recording.durationSeconds ?? Infinity, soundSeconds(sound) - offsetSeconds),
+    gain: 1, fadeInSeconds: 0, fadeOutSeconds: 0,
+  };
+  editAudioClips([...coverClips(getProject(), getAudioClips(), clip, newClipId), { before: null, after: clip }]);
+  return { clipId: clip.id, trackId: track.id };
+}
+
 /**
  * 녹음기가 넘긴 완성된 WAV를 곡에 놓습니다. 실행 취소 한 번입니다.
- * @throws {AudioImportError} WAV가 아니거나 새 트랙을 더 만들 수 없을 때
+ * @throws {AudioImportError} WAV가 아니거나 놓을 트랙이 없거나 새 트랙을 더 만들 수 없을 때
  */
-export async function placeRecording(
-  recording: PlaceTarget & { wav: Blob; name?: string },
-): Promise<PlacedClip> {
-  if (!audioTarget(recording.trackId) && getProject().tracks.length >= MAX_TRACKS) throw new AudioImportError(trackLimit);
+export async function placeRecording(recording: Recording): Promise<PlacedClip> {
+  if (recording.replace) {
+    if (!audioTarget(recording.trackId)) throw new AudioImportError(`The recording could not be added because ${gone}`);
+  } else if (!audioTarget(recording.trackId) && getProject().tracks.length >= MAX_TRACKS) {
+    throw new AudioImportError(trackLimit);
+  }
   const sound = await prepareSound(recording.wav, recording.name ?? 'Recording.wav', {
     decode: () => Promise.reject(new Error('Recordings are WAV')),
     durationOf: async () => null,
   });
-  return place([await store(sound)], recording)[0];
+  const stored = await store(sound);
+  return recording.replace ? replaceWith(stored, recording) : place([stored], recording)[0];
 }
 
 export interface ImportProgress {

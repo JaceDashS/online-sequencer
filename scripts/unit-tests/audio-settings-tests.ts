@@ -74,7 +74,7 @@ async function run(): Promise<void> {
   });
 
   test('device settings fall back to the default for each invalid value', () => {
-    const defaults = { inputDeviceId: '', outputDeviceId: '', recordingOffsetMs: 0, bufferHintShown: false };
+    const defaults = { inputDeviceId: '', outputDeviceId: '', recordingOffsetMs: 0, bufferHintShown: false, headphoneHintShown: false };
     for (const raw of [null, '{', 'null', '7', '{"inputDeviceId":3,"outputDeviceId":{},"recordingOffsetMs":"9"}', '{"recordingOffsetMs":99999}']) {
       assert.deepEqual(devices.parseAudioDeviceSettings(raw), defaults, String(raw));
     }

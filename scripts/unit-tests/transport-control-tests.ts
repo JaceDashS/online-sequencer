@@ -18,7 +18,7 @@ test('Record renders enabled with its shortcut and the MIDI input control beside
   const { UIProvider } = await import('../../src/store/uiStore');
   const markup = renderToStaticMarkup(createElement(UIProvider, { children: createElement(Transport) }));
   const button = markup.match(/<button[^>]*aria-label="Record"[^>]*>/)?.[0];
-  assert.ok(button && !button.includes('disabled') && button.includes('title="Record (R)"'));
+  assert.ok(button && !button.includes('disabled') && button.includes('title="Record MIDI (R)"'));
   assert.ok(markup.includes('data-midi-status="unsupported"'));
 });
 

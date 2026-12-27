@@ -9,6 +9,7 @@ import { SONG_MIDI, songFolderName } from '../../core/songStorage/names';
 import { adoptSong, songContent } from '../../core/songStorage/songProject';
 import { openSongZip, zipSong } from '../../core/songStorage/songZip';
 import { hasUnsavedSounds, holdSounds, listSounds, markSoundsSaved, markSoundsUnsaved, missingSounds, startSoundStore } from '../../core/sounds/soundStore';
+import { audioRecorder } from '../../core/midi-input/midiSession';
 import { confirmSoundLoss } from '../../core/sounds/soundLoss';
 import { showSuccess } from '../../utils/toastStore';
 import { MAX_TRACKS, planMidiMerge, selectImportTracks } from '../../core/midi/importPlan';
@@ -843,7 +844,8 @@ const SaveLoadButtons: React.FC<SaveLoadButtonsProps> = ({
   useEffect(() => {
     startSoundStore();
     const warn = (event: BeforeUnloadEvent) => {
-      if (!hasUnsavedSounds()) return;
+      // 녹음 중이거나 저장 중인 소리도 닫으면 사라집니다.
+      if (!hasUnsavedSounds() && !audioRecorder.isBusy()) return;
       event.preventDefault();
       event.returnValue = '';
     };

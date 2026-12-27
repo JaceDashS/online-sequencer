@@ -42,6 +42,51 @@ flowchart LR
 
 조각 액션은 `userEdits.editAudioClips`를 거쳐 파트 수준 히스토리에 들어가며 같은 끌기의 값은 한 단계로 합친다. 파트와 조각을 함께 바꾸는 동작은 `groupPartHistory`로 묶으며, 묶기 전에 늦게 남는 파트 끌기 기록을 먼저 남긴다. 끌기 중의 미리보기는 `audioClipDrag`에만 있고 놓을 때 한 번 반영한다.
 
+## Microphone Recording
+
+- Input: 마이크 스트림, 재생 기준점과 반복 구간, 출력·입력 지연과 수동 보정, 녹음 대상 트랙
+- Output: 16비트 WAV와 `placeRecording` 호출 하나, 녹음 중의 파형 조각
+- Code: [recorderWorklet.js](../../../src/core/recording/recorderWorklet.js), [micCapture.ts](../../../src/core/recording/micCapture.ts), [audioRecorder.ts](../../../src/core/recording/audioRecorder.ts), [takeBuffer.ts](../../../src/core/recording/takeBuffer.ts), [takePlan.ts](../../../src/core/recording/takePlan.ts), [speakerHint.ts](../../../src/core/recording/speakerHint.ts), [midiSession.ts](../../../src/core/midi-input/midiSession.ts), [AudioRecordingClip.tsx](../../../src/components/EventDisplay/AudioRecordingClip.tsx), [audioClips.ts](../../../src/domain/audio/audioClips.ts)의 `coverClips`
+
+```mermaid
+flowchart LR
+    M[Microphone] --> W[Recorder worklet]
+    W --> B[Take buffer]
+    B --> D[Live clip]
+    B --> P[Take plan]
+    P --> R[placeRecording]
+```
+
+워크릿이 재생과 같은 컨텍스트에서 2048프레임씩 16비트로 바꿔, 첫 프레임의 `currentFrame`과 함께 넘긴다. 메인 스레드는 이를 모아 자라는 조각을 그리고, 끝나면 남길 범위를 정해 WAV로 놓는다. `MediaRecorder`는 쓰지 않는다. 워크릿은 `?url&no-inline`으로 별도 파일이 되어 `script-src 'self'`와 패키지 앱의 `file:`에서 읽힌다.
+
+### Frames
+
+녹음기와 재생이 한 시계를 쓰므로 프레임 번호만으로 위치를 정한다. 워크릿은 블록을 건너뛰거나 채널 수가 바뀌면 새 묶음을 시작하고, `TakeBuffer`가 빈 자리를 무음으로 채우며 겹친 프레임은 버린다. 약 1초가 찰 때마다 `Blob`으로 옮기고 배열을 놓으므로 JavaScript 메모리는 길이에 따라 늘지 않는다. WAV는 `Blob` 조각을 이어 만들며, 64조각마다 묶고 양보해 메인 스레드를 막지 않는다. 화면용 피크는 256프레임과 8192프레임 두 단계를 받는 대로 쌓는다.
+
+### Position
+
+곡 위치 `s`의 연주는 컨텍스트 시각 `base + s + offset`에 들어온다.
+
+- `base`는 재생 기준점의 `audioTime - timelineTime`이다. 재생 중에 켜면 지금 들리는 회차만큼 `loop` 길이를 더한다.
+- `offset`은 `getRecordingOffsetSeconds`에 그 순간의 `outputLatency`(또는 `baseLatency`)와 트랙의 `latency`를 넣은 값이다. 출력 지연을 따로 더하지 않는다.
+- 끝 프레임은 들리고 있는 위치 `currentTime - outputLatency`에 `offset`을 더한 것이다. 아직 오지 않은 소리를 그만큼 기다린 뒤 워크릿을 비우고 마이크를 닫는다.
+
+`planTake`는 시작·끝·회차 프레임에서 남길 범위를 정한다. 회차 시작은 곱셈으로 구해 오차가 쌓이지 않는다. 회차가 끝날 때마다 `discardBefore`로 더 필요 없는 회차를 버려 반복 녹음의 크기가 두 회차를 넘지 않는다.
+
+### Session And Sources
+
+`midiSession`은 트랙 종류로 `AudioRecorder`와 `MidiRecorder` 중 하나를 고른다. `RecordingSession`은 `prepare`가 있으면 `preparing` 상태로 마이크를 기다리고, 그 사이의 취소는 `cancel`로 알린다. `coverClips`와 새 조각은 `editAudioClips` 한 번이라 실행 취소 한 단계다. 녹음 중에는 `setRecordingSilence`가 대상 트랙의 기존 조각을 시작 위치부터(뒤 회차에서는 반복 시작부터) 빼고 예약한다.
+
+### Desktop
+
+처리한 페이지의 권한 판정은 [Audio Settings](80-audio-settings.md#desktop-permissions)를 따른다. macOS 빌드는 `build/entitlements.mac.plist`의 `com.apple.security.device.audio-input`과 사용 설명 문구를 담는다.
+
+### Recording Scenario
+
+- Input: 48kHz, `base` 10초, 시작 위치 2초, 출력 지연 0.1초, 입력 지연 0.02초
+- Steps: 곡 2초의 박에 맞춰 손뼉을 친다. 손뼉은 컨텍스트 12.12초에 들어온다.
+- Result: 조각의 시작 프레임이 12.12초 × 48000이므로 손뼉이 곡 2초에 놓인다. 프레임 581760보다 앞의 소리는 오프셋 뒤에 숨는다.
+
 ## Scenario
 
 - Input: 120 BPM, 2마디(4초)에 놓은 44.1kHz 조각, 48kHz 출력, 4초에서 6초까지 반복

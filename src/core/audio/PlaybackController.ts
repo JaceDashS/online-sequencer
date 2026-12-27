@@ -9,7 +9,7 @@ import { buildPlaybackEvents, isTrackAudible, type NoteEvent } from './buildPlay
 import { getScheduleLogEnabled } from '../../utils/debugLogToggles';
 import { enqueueDebugLog } from '../../utils/debugLogger';
 import { Metronome } from './Metronome';
-import { AudioClipPlayer } from './audioClipPlayer';
+import { AudioClipPlayer, type ClipSilence } from './audioClipPlayer';
 import { createSoundBlocks } from './soundBlocks';
 import { getSound } from '../sounds/soundStore';
 import { subscribeToAudioClipChanges } from '../../store/projectEvents';
@@ -115,6 +115,12 @@ export class PlaybackController {
     if (this.loopEnabled === enabled) return;
     this.loopEnabled = enabled;
     this.queueEventRefresh();
+  }
+
+  /** 마이크 녹음 중인 트랙의 원래 조각을 끕니다. null이면 되돌립니다. */
+  setRecordingSilence(silence: ClipSilence | null): void {
+    this.recordingSilence = silence;
+    if (this.isPlaying && this.playbackAnchor) this.updateClips();
   }
 
   /** 지금 재생이 되돌아가는 구간. 반복하지 않으면 null */
@@ -238,6 +244,7 @@ export class PlaybackController {
   private transportListeners = new Set<TransportListener>();
   private haltListeners = new Set<() => void>();
   private recordingOverlay: MidiPart | null = null;
+  private recordingSilence: ClipSilence | null = null;
   private scheduleLookaheadSeconds = DEFAULT_SCHEDULE_LOOKAHEAD_SECONDS;
   private autoLookaheadEnabled = true;
   private autoLookahead: AutoLookaheadState = INITIAL_AUTO_LOOKAHEAD;
@@ -928,7 +935,7 @@ export class PlaybackController {
   private updateClips(): void {
     if (!this.projectSnapshot || !this.playbackAnchor) return;
     this.clips.update({
-      project: this.projectSnapshot, anchor: this.playbackAnchor, loop: this.loop,
+      project: this.projectSnapshot, anchor: this.playbackAnchor, loop: this.loop, silence: this.recordingSilence,
       lookaheadSeconds: getEffectiveLookaheadSeconds(this.scheduleLookaheadSeconds, this.autoLookahead),
     });
   }

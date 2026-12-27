@@ -40,7 +40,7 @@
 
 ## Recording Offset
 
-자동값은 `(outputLatency 또는 baseLatency) + 입력 트랙의 latency`다. 실측에서 `outputLatency`가 `baseLatency`를 포함하는 것으로 보여 둘을 더하지 않는다. 소리 녹음을 구현할 때 `getRecordingOffsetSeconds`를 쓴다.
+자동값은 `(outputLatency 또는 baseLatency) + 입력 트랙의 latency`다. 실측에서 `outputLatency`가 `baseLatency`를 포함하는 것으로 보여 둘을 더하지 않는다. [마이크 녹음](90-audio-tracks.md#microphone-recording)이 `getRecordingOffsetSeconds`를 쓴다.
 
 ## Desktop Permissions
 

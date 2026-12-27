@@ -8,7 +8,9 @@ import { PLAYBACK_CLOCK_INTERVAL_MS } from '../../constants/ui';
 import { getLatencyHintSeconds } from '../../domain/projectSettings';
 import { useAudioBufferSize } from '../../hooks/useAudioBufferSize';
 import { getPlaybackRunning, getPlaybackTime, setPlaybackLoop, setPlaybackRunning, setPlaybackTime, subscribePlaybackTime } from '../../utils/playbackTimeStore';
-import { getProject, subscribeToProjectChanges } from '../../store/projectStore';
+import { getProject, subscribeToProjectChanges, subscribeToTrackChanges } from '../../store/projectStore';
+import { isAudioTrack } from '../../domain/audio/audioClips';
+import { resolveLiveTrack } from '../../core/midi-input/livePlayer';
 import { readSongRange } from '../../domain/songRange';
 import { toggleLoop } from '../../store/loopActions';
 import { playbackController } from '../../core/audio/PlaybackController';
@@ -96,6 +98,11 @@ function resyncClock(): void {
   }
 }
 
+function subscribeToRecordTarget(listener: () => void): () => void {
+  const unsubscribes = [subscribeToProjectChanges(listener), subscribeToTrackChanges(listener)];
+  return () => unsubscribes.forEach(unsubscribe => unsubscribe());
+}
+
 /** Playback transport. Space toggles playback except in text-entry controls. */
 const TransportControls: React.FC = () => {
   const ui = useUIState();
@@ -118,7 +125,15 @@ const TransportControls: React.FC = () => {
   const countInTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recordingState = useSyncExternalStore(recordingSession.subscribe, recordingSession.getState, recordingSession.getState);
   const isRecordActive = recordingState !== 'idle';
-  const { setIsRecording } = ui;
+  const { setIsRecording, selectedTrackId } = ui;
+  const readRecordsAudio = () => isAudioTrack(
+    resolveLiveTrack(getProject(), recordingSession.getTrackId() ?? selectedTrackId),
+  );
+  const recordsAudio = useSyncExternalStore(subscribeToRecordTarget, readRecordsAudio, readRecordsAudio);
+  const recordTitle = recordingState === 'preparing' ? 'Waiting for the microphone (R)'
+    : recordingState === 'countIn' ? 'Counting in (R)'
+      : isRecordActive ? 'Stop recording (R)'
+        : recordsAudio ? 'Record microphone (R)' : 'Record MIDI (R)';
 
   useEffect(() => setIsRecording(isRecordActive), [isRecordActive, setIsRecording]);
   useEffect(() => setRecordingQuantize(ui.isQuantizeEnabled), [ui.isQuantizeEnabled]);
@@ -443,7 +458,8 @@ const TransportControls: React.FC = () => {
       countInRef.current = false;
       if (countInTimerRef.current !== null) clearTimeout(countInTimerRef.current);
       // 시작을 기다리던 녹음은 여기서 끝낸다. 진행 중이던 녹음은 일시정지·정지가 끝낸다.
-      recordingSession.stop();
+      // 마이크를 여는 중인 녹음은 곡이 아직 시작하지 않은 것이 정상이다.
+      if (recordingSession.getState() !== 'preparing') recordingSession.stop();
       // 일시정지 직전에 최신 재생 시간을 가져옵니다.
       const useRemoteTime = skipLocalPauseRef.current;
       const currentPlaybackTime = useRemoteTime ? currentTimeRef.current : getPlaybackTime();
@@ -495,16 +511,21 @@ const TransportControls: React.FC = () => {
       showWarning(problem ?? 'Add a track to record.');
       return;
     }
-    recordingSession.arm(track.id);
+    const ready = recordingSession.arm(track.id);
     showBufferSizeHintOnce();
-    if (isPlayingRef.current) {
-      beginRecordingNow();
-      return;
-    }
-    countInRef.current = ui.isMetronomeOn;
-    lastLocalActionRef.current = { action: 'play', at: Date.now() };
-    if (!ui.isMetronomeOn) sendTransport('play', currentTimeRef.current);
-    setIsPlaying(true);
+    const startTransport = () => {
+      if (isPlayingRef.current) {
+        beginRecordingNow();
+        return;
+      }
+      countInRef.current = ui.isMetronomeOn;
+      lastLocalActionRef.current = { action: 'play', at: Date.now() };
+      if (!ui.isMetronomeOn) sendTransport('play', currentTimeRef.current);
+      setIsPlaying(true);
+    };
+    // 마이크는 권한 창이 앞부분을 먹지 않도록 연 뒤에 곡을 시작한다.
+    if (ready) void ready.then(open => { if (open) startTransport(); });
+    else startTransport();
   }, [sendTransport, ui.isMetronomeOn]);
 
   useEffect(() => {
@@ -523,6 +544,8 @@ const TransportControls: React.FC = () => {
   }, [toggleRecord]);
 
   const handleStop = () => {
+    // 멈춰 있을 때는 정지를 알리는 곳이 없으므로, 마이크를 기다리는 녹음은 여기서 취소한다.
+    if (recordingSession.getState() === 'preparing') recordingSession.stop();
     lastLocalActionRef.current = { action: 'stop', at: Date.now() };
     sendTransport('stop', 0);
     setIsPlaying(false);
@@ -631,7 +654,7 @@ const TransportControls: React.FC = () => {
             className={`${styles.recordButton} ${isRecordActive ? styles.recordActive : ''} ${recordingState === 'countIn' ? styles.recordCountIn : ''}`}
             aria-label={isRecordActive ? 'Stop recording' : 'Record'}
             aria-pressed={isRecordActive}
-            title={recordingState === 'countIn' ? 'Counting in (R)' : isRecordActive ? 'Stop recording (R)' : 'Record (R)'}
+            title={recordTitle}
             data-recording-state={recordingState}
             onClick={toggleRecord}
           >

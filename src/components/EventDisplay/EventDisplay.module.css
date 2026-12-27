@@ -213,3 +213,14 @@
   pointer-events: none;
   z-index: 12;
 }
+
+/* 녹음하는 동안 울리지 않는 원래 조각과 빈 트랙 안내를 가립니다. */
+.audioRecordingClip {
+  background-color: color-mix(in srgb, var(--recording) 25%, var(--bg-primary));
+}
+
+.recordingWave {
+  position: absolute;
+  top: 0;
+  fill: var(--recording);
+}

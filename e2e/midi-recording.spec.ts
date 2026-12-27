@@ -262,7 +262,7 @@ const addAudioTrack = (page: Page) => page.evaluate(async (bytes) => {
 const clipStarts = (page: Page) => page.evaluate(() =>
   (window as unknown as FakeWindow).starts.filter(start => start.seconds === 0.5));
 
-test('an audio track can neither be recorded on nor played', async ({ page }) => {
+test('an audio track takes the microphone instead of MIDI and is not played', async ({ page }) => {
   await installFakeMidi(page);
   await importQaProject(page);
   await connect(page);
@@ -279,9 +279,8 @@ test('an audio track can neither be recorded on nor played', async ({ page }) =>
   const before = await startCount();
   await tap(page, 60, 50);
   expect(await startCount()).toBe(before);
-  await recordButton(page).click();
-  await expect(page.getByText('MIDI cannot be recorded on an audio track.', { exact: false })).toBeVisible();
-  await expect(recordButton(page)).toHaveAttribute('data-recording-state', 'idle');
+  // 녹음 버튼은 마이크를 녹음한다고 알립니다. 마이크 녹음은 mic-recording.spec.ts가 확인합니다.
+  await expect(recordButton(page)).toHaveAttribute('title', 'Record microphone (R)');
 });
 
 test('the count-in plays no audio clip', async ({ page }) => {

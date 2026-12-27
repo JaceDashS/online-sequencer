@@ -6,15 +6,18 @@ export interface MicMonitor {
   stop(): void;
 }
 
-export async function openMicrophone(deviceId: string): Promise<{ stream: MediaStream; missing: boolean }> {
+export async function openMicrophone(
+  deviceId: string, constraints?: MediaTrackConstraints,
+): Promise<{ stream: MediaStream; missing: boolean }> {
   const open = (audio: MediaTrackConstraints | boolean) => navigator.mediaDevices.getUserMedia({ audio });
-  if (!deviceId) return { stream: await open(true), missing: false };
+  const anyDevice = constraints ?? true;
+  if (!deviceId) return { stream: await open(anyDevice), missing: false };
   try {
-    return { stream: await open({ deviceId: { exact: deviceId } }), missing: false };
+    return { stream: await open({ ...constraints, deviceId: { exact: deviceId } }), missing: false };
   } catch (error) {
     const name = (error as DOMException).name;
     if (name !== 'NotFoundError' && name !== 'OverconstrainedError') throw error;
-    return { stream: await open(true), missing: true };
+    return { stream: await open(anyDevice), missing: true };
   }
 }
 

@@ -43,8 +43,8 @@
 
 - Input: 선택 없음, 마스터 선택, 트랙 선택
 - Steps: 연주할 트랙을 정한다.
-- Result: 선택한 트랙이고, 없으면 첫 악기 트랙이다. 오디오 트랙은 울리지 않고 녹음할 수 없다.
-- Test: [midi-recording-tests.ts](../../../../scripts/unit-tests/midi-recording-tests.ts) → "plays the selected track and falls back to the first one", "never plays an audio track and falls back to the first instrument track"; [midi-recording.spec.ts](../../../../e2e/midi-recording.spec.ts) → "an audio track can neither be recorded on nor played"
+- Result: 선택한 트랙이고, 없으면 첫 악기 트랙이다. 오디오 트랙은 울리지 않고 MIDI를 녹음하지 않으며 Record는 마이크를 녹음한다.
+- Test: [midi-recording-tests.ts](../../../../scripts/unit-tests/midi-recording-tests.ts) → "plays the selected track and falls back to the first one", "never plays an audio track and falls back to the first instrument track"; [midi-recording.spec.ts](../../../../e2e/midi-recording.spec.ts) → "an audio track takes the microphone instead of MIDI and is not played"
 
 ## Latency
 

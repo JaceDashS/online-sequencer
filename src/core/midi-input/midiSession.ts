@@ -5,12 +5,18 @@
 import { MidiInput, browserMidiEnvironment } from './midiInput';
 import { LivePlayer, resolveLiveTrack } from './livePlayer';
 import { MidiRecorder } from '../recording/midiRecorder';
-import { RecordingSession } from '../recording/recordingSession';
+import { RecordingSession, type RecordingSource } from '../recording/recordingSession';
+import { AudioRecorder } from '../recording/audioRecorder';
+import { microphoneSupported, openCapture } from '../recording/micCapture';
+import { placeRecording } from '../sounds/placeSounds';
+import { getCompiledTempoMap } from '../../domain/timing/timingCache';
+import { getPpqn } from '../../domain/timing/timingUtils';
+import { showToast, showWarning } from '../../utils/toastStore';
 import { playbackController } from '../audio/PlaybackController';
 import { showBufferSizeHintOnce } from '../audio/bufferSizeHint';
-import { getProject } from '../../store/projectState';
+import { findTrackById, getProject } from '../../store/projectState';
 import { subscribeToProjectChanges, subscribeToTrackChanges } from '../../store/projectEvents';
-import { isCollaborationSessionActive } from '../sync/collaborationSession';
+import { isCollaborationSessionActive, subscribeRoom } from '../sync/collaborationSession';
 import type { Track } from '../../types/project';
 import { isAudioTrack } from '../../domain/audio/audioClips';
 
@@ -37,13 +43,56 @@ export const midiRecorder = new MidiRecorder({
     if (midiInput.getState().status !== 'connected') {
       return 'Connect a MIDI keyboard to record. Use the MIDI button next to Record.';
     }
-    const track = getLiveTrack();
-    if (!track) return 'Add an instrument track to record.';
-    return isAudioTrack(track) ? 'MIDI cannot be recorded on an audio track. Select an instrument track to record.' : null;
+    return getLiveTrack() ? null : 'Add an instrument track to record.';
   },
 });
 
-export const recordingSession = new RecordingSession(midiRecorder);
+/** 녹음을 끝내야 하는 일이 생겼습니다. 끝낸 이유를 알립니다. */
+function stopRecording(message: string): void {
+  if (recordingSession.getState() === 'idle') return;
+  recordingSession.stop();
+  showWarning(message, 10000);
+}
+
+export const audioRecorder = new AudioRecorder({
+  supported: microphoneSupported,
+  open: () => openCapture(async () => {
+    const engine = playbackController.getEngine();
+    await engine.ensureRunning();
+    const context = engine.getContext();
+    if (!context) throw new Error('Audio is not available.');
+    return context;
+  }),
+  transport: playbackController,
+  outputLatencies: () => playbackController.getEngine().getLatencyInfo(),
+  position: seconds => {
+    const project = getProject();
+    const tempo = getCompiledTempoMap(project.timing?.tempoMap ?? [], getPpqn(project));
+    const tick = Math.max(0, Math.round(tempo.secondsToTick(seconds)));
+    return { tick, seconds: tempo.tickToSeconds(tick) };
+  },
+  place: placeRecording,
+  stop: stopRecording,
+  warn: message => showWarning(message, 10000),
+  notify: message => showToast(message, 'info', 8000),
+});
+
+/** 녹음하는 것은 트랙의 종류를 따릅니다. */
+const sourceFor = (track: Track | null | undefined): RecordingSource =>
+  isAudioTrack(track) ? audioRecorder : midiRecorder;
+let source: RecordingSource = midiRecorder;
+
+export const recordingSession = new RecordingSession({
+  unavailableReason: () => sourceFor(getLiveTrack()).unavailableReason(),
+  prepare: trackId => {
+    source = sourceFor(findTrackById(trackId));
+    return source.prepare?.(trackId);
+  },
+  cancel: () => source.cancel?.(),
+  begin: (trackId, startTime) => source.begin(trackId, startTime),
+  finish: () => source.finish(),
+  discard: () => source.discard(),
+});
 
 /** 녹음 중에는 녹음하는 트랙을, 아니면 선택한 트랙(없으면 첫 트랙)을 연주합니다. */
 export function getLiveTrack(): Track | null {
@@ -115,12 +164,25 @@ subscribeToTrackChanges(event => {
 subscribeToProjectChanges(event => {
   if (event.type !== 'replace') return;
   const trackId = recordingSession.getTrackId();
-  // 방에서 같은 곡을 다시 받은 것은 이어서 녹음하고, 다른 곡을 열었으면 버린다.
-  if (trackId !== null && !(isCollaborationSessionActive() && getProject().tracks.some(track => track.id === trackId))) {
-    recordingSession.discard();
+  if (trackId !== null) {
+    const track = getProject().tracks.find(item => item.id === trackId);
+    // 방에서 같은 곡을 다시 받은 것은 이어서 녹음한다.
+    if (!(isCollaborationSessionActive() && track)) {
+      // 다른 곡을 열었으면 MIDI는 버리고, 소리는 녹음한 트랙이 남아 있으면 넣는다.
+      if (source === audioRecorder && isAudioTrack(track)) stopRecording('Recording stopped because another project was opened.');
+      else recordingSession.discard();
+    }
   }
   livePlayer.releaseAll();
   void prepareLiveTrack();
+});
+
+let inRoom = isCollaborationSessionActive();
+subscribeRoom(() => {
+  const next = isCollaborationSessionActive();
+  const left = inRoom && !next;
+  inRoom = next;
+  if (left && source === audioRecorder) stopRecording('Recording stopped because you left the room.');
 });
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.addEventListener) {

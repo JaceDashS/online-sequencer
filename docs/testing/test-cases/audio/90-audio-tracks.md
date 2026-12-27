@@ -203,3 +203,134 @@
 - Input: 605 MB WAV (44.1kHz 스테레오 16비트, 1시간)
 - Steps: 가져온 뒤 재생하고 가운데로 옮긴다.
 - Result: 곧바로 소리가 나고 메모리가 파일 크기만큼 늘지 않는다. 자동 테스트는 없고 측정값은 [One hour playback](../../../benchmarks/50-audio-clip-memory.md)에 있다.
+
+## Recorded Frames
+
+- Input: 블록을 건너뛴 워크릿, 겹치는 묶음, 범위를 넘는 큰 소리
+- Steps: 받아서 WAV로 만든다.
+- Result: 빈 자리는 무음이고 겹친 프레임은 한 번만 쓰며 큰 소리는 잘라 제한한다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "the worklet labels chunks with the context frame and limits loud samples", "the worklet starts a new chunk after a skipped block and keeps silence for a dropped input", "gaps become silence and overlapping frames are used once"
+
+## Channels And Long Input
+
+- Input: 두 채널이 같은 입력과 다른 입력, 긴 입력
+- Steps: WAV를 만든다.
+- Result: 같으면 모노, 한 번이라도 다르면 스테레오다. 긴 소리는 Blob으로 옮기고 지난 회차를 버릴 수 있다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "identical channels are written as mono, and a difference keeps stereo from then on", "long input is moved into blobs and earlier passes can be dropped"
+
+## Compensated Start
+
+- Input: 시작 위치와 지연 값
+- Steps: 녹음하고 끝낸다.
+- Result: 조각이 시작 위치에 놓이고 지연이 보정되며 앞의 소리는 숨겨진다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "the clip starts at the start position, compensated by the latencies, with the earlier sound hidden"
+- Test: [mic-recording.spec.ts](../../../../e2e/mic-recording.spec.ts) → "records the microphone onto the selected audio track and closes it afterwards"
+
+## Recording Count In
+
+- Input: 메트로놈이 켜진 녹음
+- Steps: 녹음하고, 예비 박 중에도 멈춰 본다.
+- Result: 예비 박의 소리는 조각 앞에 남고, 예비 박에서 멈추면 아무것도 놓지 않는다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "a count-in is kept before the clip and stopping during it records nothing"
+
+## Punch In
+
+- Input: 반복이 있거나 없는 재생 중의 녹음
+- Steps: 두 번째 회차에서 Record를 누른다.
+- Result: 지금 들리는 회차의 들리는 위치에서 시작한다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "recording switched on during playback starts at the heard position of the current loop pass"
+
+## Recording Loop Passes
+
+- Input: 반복 구간
+- Steps: 여러 회차를 녹음하거나 첫 회차에서 멈춘다.
+- Result: 끝에 닿은 마지막 회차를, 없으면 하나뿐인 회차를 남긴다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "a loop keeps the last pass that reached the end, or the only pass", "a loop keeps only the last complete pass and says so", "a loop stopped in its first pass keeps that pass without a message"
+
+## Covered Clips
+
+- Input: 녹음 범위와 겹치는 조각, 다른 트랙의 조각
+- Steps: 녹음을 놓고 되돌린다.
+- Result: 겹친 조각만 다듬고 나누고 지우며 실행 취소 한 번에 돌아온다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "a new clip trims, splits or removes what it covers on that track only", "placing a recording replaces covered clips in one undo step"
+- Test: [mic-recording.spec.ts](../../../../e2e/mic-recording.spec.ts) → "a new take replaces what it covers in one undo step, and Stop keeps it"
+
+## Silenced Track
+
+- Input: 녹음 중인 트랙의 기존 조각
+- Steps: 시작 위치를 지나 재생한다.
+- Result: 시작 위치부터, 뒤 회차에서는 반복 시작부터 조용하다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "the recorded track is silent from the start, and from the loop start on later passes"
+
+## Refused Microphone
+
+- Input: 거부된 권한, 없는 마이크
+- Steps: Record를 누른다.
+- Result: 이유를 알리고 아무것도 시작하지 않는다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "a refused microphone says why and leaves the session idle"
+- Test: [mic-recording.spec.ts](../../../../e2e/mic-recording.spec.ts) → "a refused or missing microphone gives a reason and starts nothing"
+
+## Cancel While Opening
+
+- Input: 늦게 열리는 마이크
+- Steps: Record 또는 Stop을 다시 누른다.
+- Result: 취소하고 늦게 열린 마이크를 닫는다. 곡 시작 전에 끝난 녹음도 마이크를 닫는다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "stopping while the microphone opens cancels it and closes a late one", "a session that ends before the transport starts closes the microphone"
+- Test: [mic-recording.spec.ts](../../../../e2e/mic-recording.spec.ts) → "pressing Record while the microphone opens cancels and closes a late one", "pressing Stop while the microphone opens cancels and closes a late one"
+
+## Lost Device
+
+- Input: 녹음 중의 마이크 끊김, 장치 설정 변경, 컨텍스트 닫힘
+- Steps: 일어나게 한다.
+- Result: 받은 데까지 남기고 이유를 알린다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "a disconnected microphone keeps what arrived", "an audio device change and a restarted output end the take and keep it"
+- Test: [mic-recording.spec.ts](../../../../e2e/mic-recording.spec.ts) → "a lost microphone and a changed input device end the take and keep it"
+
+## Length Limit
+
+- Input: 한도에 닿는 녹음
+- Steps: 계속 녹음한다.
+- Result: 끝내고 남기며 알린다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "the length limit stops the take and keeps it"
+
+## Lost Target Track
+
+- Input: 녹음 중의 트랙 삭제, 프로젝트 열기
+- Steps: 일어나게 한다.
+- Result: 트랙이 남으면 소리를 남기고 없으면 버리고 알린다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "a removed track discards the take and says so", "removing the recorded track discards with a message", "loading a project keeps the take only while its track exists", "a recording never creates a new track when its track is gone"
+
+## Leaving A Room
+
+- Input: 방에서의 녹음
+- Steps: 방에서 나간다.
+- Result: 끝내고 남긴다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "leaving a room ends the take and keeps it"
+
+## Transport Change
+
+- Input: 첫 회차의 반복 끄기, 옮겨진 재생 위치
+- Steps: 녹음 중에 바꾼다.
+- Result: 위치가 그대로면 계속하고 옮겨지면 끝낸다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "turning the loop off in the first pass continues, and a jumped position ends the take"
+
+## Unsaved Take
+
+- Input: 소리를 보내지 않는 마이크, 곡에 놓기 실패
+- Steps: 녹음을 끝낸다.
+- Result: 조용히 잃지 않고 알린다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "a microphone that sends nothing is reported", "a take that cannot be added says so"
+
+## Speaker Hint
+
+- Input: 장치 이름
+- Steps: 스피커를 쓰는지 어림한다.
+- Result: 헤드폰 이름이면 알리지 않는다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "headphones named by the device silence the speaker hint"
+
+## Alignment
+
+- Input: 곡의 클릭을 알려진 지연으로 되돌려 주는 스트림, 버퍼 128과 2048, 반복 유무, 처음과 중간
+- Steps: 같은 소스 노드에서 스트림 지연을 따로 재고, 녹음한 클릭의 곡 위치를 읽는다.
+- Result: 원래 클릭과 5ms 안에서 맞는다. 값은 [Microphone Recording](../../../benchmarks/70-microphone-recording.md)에 있다.
+- Test: [mic-recording.spec.ts](../../../../e2e/mic-recording.spec.ts) → "a recorded click lands on the original within 5 ms: buffer 128, no loop, from the start", "a recorded click lands on the original within 5 ms: buffer 128, no loop, from the middle", "a recorded click lands on the original within 5 ms: buffer 128, loop, from the start", "a recorded click lands on the original within 5 ms: buffer 128, loop, from the middle", "a recorded click lands on the original within 5 ms: buffer 2048, no loop, from the start", "a recorded click lands on the original within 5 ms: buffer 2048, no loop, from the middle", "a recorded click lands on the original within 5 ms: buffer 2048, loop, from the start", "a recorded click lands on the original within 5 ms: buffer 2048, loop, from the middle"

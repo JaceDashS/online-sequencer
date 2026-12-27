@@ -6,6 +6,7 @@ import { createClipThumbnail, summarizeClipNotes, visibleClipTicks } from './cli
 import { ClipNotes } from './ClipNotes';
 import { RecordingClip } from './RecordingClip';
 import { AudioLaneClips } from './AudioLaneClips';
+import { AudioRecordingClip } from './AudioRecordingClip';
 import { isAudioTrack } from '../../domain/audio/audioClips';
 import { getProject } from '../../store/projectStore';
 import { findMidiPartsByTrackId, findMidiPartById } from '../../store/projectState';
@@ -427,10 +428,17 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                 );
               })}
               
-              <RecordingClip
-                trackId={track.id} height={trackHeight - 2} pixelsPerSecond={pixelsPerSecond}
-                tempoMap={tempoMap} timeSignature={timeSignature} ppqn={ppqn}
-              />
+              {isAudioTrack(track) ? (
+                <AudioRecordingClip
+                  trackId={track.id} height={trackHeight - 2} pixelsPerSecond={pixelsPerSecond}
+                  visibleStartTime={visibleStartTime} visibleEndTime={visibleEndTime}
+                />
+              ) : (
+                <RecordingClip
+                  trackId={track.id} height={trackHeight - 2} pixelsPerSecond={pixelsPerSecond}
+                  tempoMap={tempoMap} timeSignature={timeSignature} ppqn={ppqn}
+                />
+              )}
 
               {/* Step 9.4.4: 드래그 중인 클립들이 다른 트랙으로 이동 중일 때 미리보기 */}
               {isDraggingPart && partDragStart && (() => {

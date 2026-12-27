@@ -27,11 +27,19 @@ export interface ClipOutput {
   play(track: Track, channels: Float32Array<ArrayBuffer>[], when: number): ClipVoice | null;
 }
 
+/** 녹음하는 트랙의 원래 조각은 녹음을 시작한 위치부터 울리지 않습니다. */
+export interface ClipSilence {
+  trackId: string;
+  /** 곡의 초 */
+  from: number;
+}
+
 export interface ClipSchedule {
   project: Project;
   anchor: PlaybackAnchor;
   loop: LoopSpan | null;
   lookaheadSeconds: number;
+  silence?: ClipSilence | null;
 }
 
 /** 조각 하나가 반복 한 회차에서 차지하는 컨텍스트 프레임 범위 */
@@ -82,7 +90,12 @@ export function clipSegments(schedule: ClipSchedule, sampleRate: number, now: nu
     for (let pass = firstPass; pass <= lastPass; pass++) {
       const origin = Math.round((base + start + pass * length) * sampleRate);
       const from = pass > 0 ? Math.max(origin, boundary(pass)) : origin;
-      const to = loop ? Math.min(origin + frames, boundary(pass + 1)) : origin + frames;
+      let to = loop ? Math.min(origin + frames, boundary(pass + 1)) : origin + frames;
+      if (schedule.silence?.trackId === clip.trackId) {
+        // 다음 회차의 녹음은 반복 구간의 처음부터 덮습니다.
+        const cut = pass > 0 && loop ? Math.min(schedule.silence.from, loop.start) : schedule.silence.from;
+        to = Math.min(to, Math.round((base + cut + pass * length) * sampleRate));
+      }
       if (to > from && from < horizonFrame && to > nowFrame) segments.push({ clip, track, origin, from, to });
     }
   }

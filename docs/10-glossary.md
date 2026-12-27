@@ -197,8 +197,8 @@ One ordered transport message carrying a byte slice of a logical collaboration m
 
 ## Take
 
-- Definition: The notes and sustain ranges collected during one recording, stored in the project when the recording ends.
-- Code: `NoteTake`, `commitTake`.
+- Definition: What one recording collects, the notes and sustain ranges or the microphone sound, stored in the project when the recording ends.
+- Code: `NoteTake`, `commitTake`, `TakeBuffer`, `planTake`.
 - Related documentation: [MIDI Keyboard and Recording](specs/audio/70-midi-keyboard-recording.md).
 
 ## Count In
@@ -214,8 +214,8 @@ One ordered transport message carrying a byte slice of a logical collaboration m
 
 ## Recording Source
 
-- Definition: What a recording captures, behind the start and finish steps shared by every kind of recording. MIDI notes are the only source today.
-- Code: `RecordingSource`, `MidiRecorder`.
+- Definition: What a recording captures, behind the start and finish steps shared by every kind of recording. The selected track decides it: MIDI notes for an instrument track, the microphone for an audio track.
+- Code: `RecordingSource`, `MidiRecorder`, `AudioRecorder`.
 
 ## Buffer Size
 

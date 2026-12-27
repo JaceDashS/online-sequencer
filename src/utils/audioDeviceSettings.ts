@@ -8,6 +8,7 @@ export interface AudioDeviceSettings {
   /** 자동 보정값에 더하는 수동 보정 (ms) */
   recordingOffsetMs: number;
   bufferHintShown: boolean;
+  headphoneHintShown: boolean;
 }
 
 export const AUDIO_DEVICE_SETTINGS_KEY = 'online-sequencer:audio-devices';
@@ -18,6 +19,7 @@ const DEFAULTS: AudioDeviceSettings = {
   outputDeviceId: '',
   recordingOffsetMs: 0,
   bufferHintShown: false,
+  headphoneHintShown: false,
 };
 
 export function parseAudioDeviceSettings(raw: string | null): AudioDeviceSettings {
@@ -28,13 +30,14 @@ export function parseAudioDeviceSettings(raw: string | null): AudioDeviceSetting
   } catch {
     // 깨진 저장값은 기본값으로 읽습니다.
   }
-  const { inputDeviceId, outputDeviceId, recordingOffsetMs, bufferHintShown } = value;
+  const { inputDeviceId, outputDeviceId, recordingOffsetMs, bufferHintShown, headphoneHintShown } = value;
   return {
     inputDeviceId: typeof inputDeviceId === 'string' ? inputDeviceId : DEFAULTS.inputDeviceId,
     outputDeviceId: typeof outputDeviceId === 'string' ? outputDeviceId : DEFAULTS.outputDeviceId,
     recordingOffsetMs: typeof recordingOffsetMs === 'number' && Math.abs(recordingOffsetMs) <= MAX_RECORDING_OFFSET_MS
       ? recordingOffsetMs : DEFAULTS.recordingOffsetMs,
     bufferHintShown: bufferHintShown === true,
+    headphoneHintShown: headphoneHintShown === true,
   };
 }
 
@@ -54,6 +57,13 @@ export function getAudioDeviceSettings(): AudioDeviceSettings {
   return cached;
 }
 
+const listeners = new Set<() => void>();
+
+export function subscribeAudioDeviceSettings(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
 export function updateAudioDeviceSettings(changes: Partial<AudioDeviceSettings>): AudioDeviceSettings {
   cached = parseAudioDeviceSettings(JSON.stringify({ ...getAudioDeviceSettings(), ...changes }));
   try {
@@ -61,5 +71,7 @@ export function updateAudioDeviceSettings(changes: Partial<AudioDeviceSettings>)
   } catch {
     // 저장에 실패해도 메모리의 값은 씁니다.
   }
-  return cached;
+  const next = cached;
+  listeners.forEach(listener => listener());
+  return next;
 }

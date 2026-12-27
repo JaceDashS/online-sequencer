@@ -21,7 +21,7 @@ flowchart LR
 
 ## Recording Source
 
-`RecordingSession`은 시작, 예비 박, 끝만 알고 무엇을 녹음하는지는 `RecordingSource`(`unavailableReason`, `begin`, `finish`, `discard`)가 맡는다. 지금은 `MidiRecorder`가 유일한 구현이며, 소리 녹음은 이 인터페이스를 구현해 더한다.
+`RecordingSession`은 시작, 예비 박, 끝만 알고 무엇을 녹음하는지는 `RecordingSource`(`unavailableReason`, `prepare`, `cancel`, `begin`, `finish`, `discard`)가 맡는다. `MidiRecorder`와 마이크의 [AudioRecorder](90-audio-tracks.md#microphone-recording)가 구현하며 `midiSession`이 트랙 종류로 고른다. `prepare`가 있으면 `preparing` 상태로 장치를 기다린 뒤 곡을 시작한다.
 
 ## Time Conversion
 
