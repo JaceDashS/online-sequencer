@@ -35,7 +35,7 @@ import {
 } from '../../src/store/projectEvents';
 import type { AudioClip, Project, Track } from '../../src/types/project';
 
-import { addTracksByUser, editAudioClips, removeTrackByUser, editBpm, editTrack } from '../../src/store/actions/userEdits';
+import { addTracksByUser, editAudioClips, removeTrackByUser, addTempoChange, editBpm, removeTempoChanges, editTrack } from '../../src/store/actions/userEdits';
 import { findAudioClip, getAudioClips } from '../../src/store/actions/audioClipActions';
 import { removeSelection } from '../../src/store/actions/clipboardActions';
 import { undoMidiPartLevel, redoMidiPartLevel } from '../../src/store/projectStore';
@@ -1078,6 +1078,98 @@ test('a guest sends the track order only for a track that is not last, and undo 
     const tempo = (guest.sentToHost as ChangeMessage[]).filter(message => message.data.change.type === 'bpm');
     assert.deepEqual(tempo.map(message => message.data.change.value), [90, 120]);
   } finally { manager.disconnect(); }
+});
+
+const tempoAt = (tick: number, bpm: number) => ({ tick, mpqn: 60_000_000 / bpm });
+const tempoMessage = (id: string, change: object, clientId = 'peer') => ({
+  protocolVersion: 3, id, type: 'change', from: clientId, timestamp: 1,
+  data: { change: { timestamp: 1, clientId, ...change } },
+}) as unknown as P2PMessage;
+const sentChanges = (messages: unknown[]) => (messages as ChangeMessage[]).map(message => message.data.change);
+
+test('a later tempo change is sent as the whole tempo map, and the first tempo also as bpm', () => {
+  resetAllHistoriesForTests();
+  setProject(createTestProject(), true);
+  const host = createMockCollaborationManager({ clientId: 'host', isHost: true });
+  const manager = new SyncManager(host.manager);
+  try {
+    editBpm(100);
+    assert.deepEqual(sentChanges(host.broadcasts).map(change => change.type), ['bpm'], 'one tempo sends what it did');
+    addTempoChange(1920);
+    editBpm(90);
+    const sent = sentChanges(host.broadcasts).slice(1);
+    assert.deepEqual(sent.map(change => change.type), ['tempo-map', 'tempo-map', 'bpm']);
+    assert.equal(sent[2].inTempoMap, true);
+    assert.deepEqual(sent[1].value, [tempoAt(0, 90), tempoAt(1920, 100)]);
+    removeTempoChanges([1920]);
+    assert.deepEqual(sentChanges(host.broadcasts).at(-1)!.value, [tempoAt(0, 90)]);
+  } finally { manager.disconnect(); }
+});
+
+test('a received tempo map replaces the map once, and damaged ones are ignored', () => {
+  setProject(createTestProject(), true);
+  const guest = createMockCollaborationManager({ clientId: 'guest', isHost: false });
+  const manager = new SyncManager(guest.manager);
+  const events: string[] = [];
+  const unsubscribe = subscribeToProjectChanges(event => events.push(event.type));
+  const map = () => getProject().timing!.tempoMap;
+  try {
+    const value = [tempoAt(0, 80), tempoAt(1920, 160)];
+    guest.p2pCallbacks[0](tempoMessage('1', { type: 'tempo-map', value }, 'host'));
+    guest.p2pCallbacks[0](tempoMessage('2', { type: 'bpm', value: 80, inTempoMap: true }, 'host'));
+    assert.deepEqual(map(), value);
+    assert.deepEqual(events, ['bpm']);
+    for (const [index, damaged] of [null, [], [tempoAt(480, 90)], [tempoAt(0, 90), tempoAt(0, 80)]].entries()) {
+      guest.p2pCallbacks[0](tempoMessage(`d${index}`, { type: 'tempo-map', value: damaged }, 'host'));
+    }
+    assert.deepEqual(map(), value);
+    // 템포맵을 모르는 예전 클라이언트의 bpm은 첫 템포만 바꾼다.
+    guest.p2pCallbacks[0](tempoMessage('old', { type: 'bpm', value: 70 }, 'host'));
+    assert.deepEqual(map(), [tempoAt(0, 70), tempoAt(1920, 160)]);
+    assert.equal(guest.sentToHost.length, 0);
+  } finally { unsubscribe(); manager.disconnect(); }
+});
+
+test('the host returns a guest tempo map to everyone, and a guest skips its own older echo', () => {
+  setProject(createTestProject(), true);
+  const host = createMockCollaborationManager({ clientId: 'host', isHost: true });
+  const relay = new SyncManager(host.manager);
+  const value = [tempoAt(0, 80), tempoAt(1920, 160)];
+  try {
+    host.p2pCallbacks[0](tempoMessage('g', { type: 'tempo-map', value }, 'guest'));
+    assert.deepEqual(sentChanges(host.broadcasts).map(change => [change.type, change.clientId]), [['tempo-map', 'guest']]);
+  } finally { relay.disconnect(); }
+
+  setProject(createTestProject(), true);
+  resetAllHistoriesForTests();
+  const guest = createMockCollaborationManager({ clientId: 'guest', isHost: false });
+  const manager = new SyncManager(guest.manager);
+  try {
+    addTempoChange(1920);
+    addTempoChange(3840);
+    const [first, second] = sentChanges(guest.sentToHost);
+    // change의 clientId가 내 것이므로 호스트가 돌려준 내 변경이다.
+    guest.p2pCallbacks[0](tempoMessage('e1', { ...first, timestamp: second.timestamp - 1 }, 'host'));
+    assert.equal(getProject().timing!.tempoMap.length, 3);
+    guest.p2pCallbacks[0](tempoMessage('e2', { ...second }, 'host'));
+    assert.equal(getProject().timing!.tempoMap.length, 3);
+  } finally { manager.disconnect(); }
+});
+
+test('a joining guest receives every tempo change', () => {
+  const project = createTestProject();
+  project.timing!.tempoMap = [tempoAt(0, 80), tempoAt(1920, 160)];
+  setProject(project, true);
+  const host = createMockCollaborationManager({ clientId: 'host', isHost: true });
+  const sender = new SyncManager(host.manager);
+  sender.onGuestConnected('guest');
+  sender.disconnect();
+  setProject(createTestProject(), true);
+  const guest = createMockCollaborationManager({ clientId: 'guest', isHost: false });
+  const receiver = new SyncManager(guest.manager);
+  guest.p2pCallbacks[0](host.sentToGuest[0].message);
+  assert.deepEqual(getProject().timing!.tempoMap, [tempoAt(0, 80), tempoAt(1920, 160)]);
+  receiver.disconnect();
 });
 
 const audioTrack: Track = { ...createTrack('audio-1', 'Audio 1'), kind: 'audio', instrument: 'audio' };

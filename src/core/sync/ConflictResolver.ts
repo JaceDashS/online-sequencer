@@ -72,6 +72,7 @@ export class ConflictResolver {
                local.noteId === remote.noteId;
 
       case 'bpm':
+      case 'tempo-map':
       case 'time-signature':
         // 프로젝트 레벨 설정은 하나뿐이므로 타입만 같으면 충돌
         return true;
@@ -178,6 +179,7 @@ export class ConflictResolver {
         return `${change.type}:${change.partId}:${change.noteId}`;
 
       case 'bpm':
+      case 'tempo-map':
       case 'time-signature':
         return change.type;
 

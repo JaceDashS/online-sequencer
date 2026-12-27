@@ -25,7 +25,7 @@ export interface ChangeDetector {
   dispose(): void;
 }
 
-const tempoKey = (project: Project) => JSON.stringify(project.timing?.tempoMap[0] ?? null);
+const tempoKey = (project: Project) => JSON.stringify(project.timing?.tempoMap ?? null);
 const meterKey = (project: Project) => JSON.stringify(project.timing?.timeSigMap[0] ?? null);
 const mixerOnly = (changes: object) => Object.keys(changes).length > 0
   && Object.keys(changes).every(key => key === 'volume' || key === 'pan');

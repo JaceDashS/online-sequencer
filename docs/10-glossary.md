@@ -260,3 +260,16 @@ One ordered transport message carrying a byte slice of a logical collaboration m
 - Code: `AudioClip`, `Project.audioClips`, `src/domain/audio/audioClips.ts`.
 - Related documentation: [Audio Tracks](specs/audio/90-audio-tracks.md#model).
 - Avoid: "part" for this item. A part holds MIDI notes. "region" and "sample".
+
+## Tempo Change
+
+- Definition: A tempo that takes effect at a tick after the song start and lasts until the next one. The entry at tick 0 is the song tempo and is not a change.
+- Code: `TempoChange`, `addTempoChange`, `TempoMarkers`.
+- Related documentation: [Tempo Changes](specs/editor/65-tempo-changes.md).
+- Avoid: "tempo event" in user-facing text, "BPM point".
+
+## Tempo Map
+
+- Definition: The ordered list of all tempos of a song. It starts at tick 0 and has one entry per tick.
+- Code: `TimingProject.tempoMap`, `setTempoMap`, `src/domain/timing/tempoMap.ts`.
+- Related documentation: [Tempo Changes](specs/editor/65-tempo-changes.md).

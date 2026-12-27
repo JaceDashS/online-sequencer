@@ -39,7 +39,7 @@ An edit is any project, track, part or note event, including [`todos`](80-projec
 
 - Events published inside `setProject` (`isReplacingProject()`). A new document generation is reported as a replacement instead.
 - `locator` events.
-- `bpm` and `timeSignature` events that leave the first tempo and meter events unchanged.
+- `bpm` and `timeSignature` events that leave the whole tempo map and the first meter event unchanged.
 - Volume and pan changes while the party time animation runs.
 - Everything while this page is a collaboration guest (in a room and not the host).
 - Work wrapped in `loadWithoutEdits`, which the demo loader uses.

@@ -1,6 +1,7 @@
 ﻿import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 import styles from './TransportControls.module.css';
 import { handleTransportKey } from './transportKey';
+import { keepPlayheadPosition } from '../../core/audio/keepPlayheadPosition';
 import { useUIState } from '../../store/uiStore';
 import { pausePlaybackClock, setPlaybackClockInterval, startPlaybackClock, stopPlaybackClock } from '../../utils/playbackClock';
 import { PLAYBACK_CLOCK_INTERVAL_MS } from '../../constants/ui';
@@ -211,6 +212,14 @@ const TransportControls: React.FC = () => {
       if ((event.type === 'replace' || event.type === 'locator') && !readSongRange(getProject())) setLoopOn(false);
     });
   }, [isLoopOn, setLoopOn]);
+
+  // 멈춰 있을 때 템포가 바뀌면 재생 헤드를 같은 음악 위치로 옮긴다. 협업 상대에게는 시킹으로 보내지 않는다.
+  useEffect(() => keepPlayheadPosition(() => isPlayingRef.current, (time) => {
+    currentTimeRef.current = time;
+    lastWorkerTimeRef.current = time;
+    lastSeekSyncRef.current = time;
+    setCurrentPlaybackTime(time);
+  }), [setCurrentPlaybackTime]);
 
   // 반복 구간이나 템포가 재생 중에 바뀌면 화면 클럭을 새 기준점에 맞춘다.
   useEffect(() => playbackController.subscribeTransport((time, anchor) => {

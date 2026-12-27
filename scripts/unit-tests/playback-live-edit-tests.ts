@@ -90,10 +90,11 @@ assert.equal(trackVolumes.length, mixUpdatesBeforeNote, 'dispatching later notes
 addNoteToMidiPart('p', { ...note, note: 72, startTick: 1920 }, true);
 updateBpm(60);
 await Promise.resolve();
-currentTime = 2.1;
+// 0.5초(2박 앞)는 60 BPM에서 1초가 되므로, 곡의 같은 위치를 0.5초 일찍 지납니다.
+currentTime = 1.6;
 tick();
 assert.ok(!pitches.includes(72));
-currentTime = 3.6;
+currentTime = 3.1;
 tick();
 assert.ok(pitches.includes(72));
 const unison = { ...note, note: 74, startTick: 1920 };

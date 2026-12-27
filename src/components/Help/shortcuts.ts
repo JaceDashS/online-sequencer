@@ -86,6 +86,19 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
+    title: 'Tempo changes',
+    items: [
+      ['Right-click the ruler', 'Add a tempo change there'],
+      ['T', 'Add a tempo change at the playhead'],
+      ['Double-click or Enter on a marker', 'Edit its BPM'],
+      ['Drag a marker', 'Move it, replacing a change it is dropped on'],
+      ['Arrow Left or Right on a marker', 'Move it to the next free grid position'],
+      ['Delete or Backspace on a marker', 'Remove it'],
+      ['Right-click a marker', 'Open its menu'],
+      ['Tab', 'Move between markers'],
+    ],
+  },
+  {
     title: 'Piano roll',
     items: [
       ['Double-click', 'Add a note'],

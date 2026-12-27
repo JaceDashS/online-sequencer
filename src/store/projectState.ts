@@ -5,6 +5,7 @@ import {
   getTimeSignature as getTimeSignatureFromTiming
 } from '../domain/timing/timingUtils';
 import { migrateProjectAtLoad } from './projectMigration';
+import { normalizeTempoMap } from '../domain/timing/tempoMap';
 import { notifyProjectChange, notifyTrackChange } from './projectEvents';
 import { checkAndUpdatePartyTime } from '../utils/partyTime';
 import { clearProjectNoteHistory } from './history/noteHistory';
@@ -233,6 +234,7 @@ function prepareProjectForLoad(project: Project, skipMigration: boolean): Projec
   }
 
   validateProjectForLoad(projectToLoad);
+  projectToLoad.timing.tempoMap = normalizeTempoMap(projectToLoad.timing.tempoMap);
   normalizeLoadedRange(projectToLoad);
   return projectToLoad;
 }

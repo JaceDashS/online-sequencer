@@ -72,10 +72,11 @@ function getClickTimingKey(project: Project): string {
 
 type FutureVoice = { key: string; trackId: string; audioTime: number; resumedStart?: number; cancel?: () => void };
 
-/** 반복이 켜진 동안의 구간과, 템포·박자가 바뀔 때 마디 위치를 유지하기 위한 당시의 타이밍 */
+/** 반복 구간과, 템포·박자가 바뀔 때 마디 위치를 유지하기 위한 당시의 타이밍 */
 type LoopConfig = {
   span: LoopSpan | null;
   timingKey: string;
+  tempoKey: string;
   tempo: ReturnType<typeof getCompiledTempoMap>;
   measureTicks: number;
 };
@@ -718,15 +719,15 @@ export class PlaybackController {
     this.clickTimingDirty = false;
   }
 
-  private readLoopConfig(project: Project): LoopConfig | null {
-    if (!this.loopEnabled) return null;
-    const range = readSongRange(project);
+  private readLoopConfig(project: Project): LoopConfig {
+    const range = this.loopEnabled ? readSongRange(project) : null;
     const seconds = range && songRangeSeconds(project, range);
     const tempoMap = project.timing?.tempoMap ?? [];
     const measureTicks = getMeasureTicks(project);
     return {
       span: seconds && seconds.end - seconds.start >= MIN_LOOP_SECONDS ? seconds : null,
       timingKey: `${getClickTimingKey(project)}:${measureTicks}`,
+      tempoKey: tempoMap.map(event => `${event.tick}:${event.mpqn}`).join(),
       tempo: getCompiledTempoMap(tempoMap, getPpqn(project)),
       measureTicks,
     };
@@ -734,7 +735,7 @@ export class PlaybackController {
 
   /**
    * 반복을 켜고 끄거나 구간·템포·박자를 바꾼 것을 재생 중인 기준점에 반영합니다.
-   * 들리는 위치와 예약해 둔 길이는 유지하고, 반복 중 템포나 박자가 바뀌면 같은 마디 위치로 옮깁니다.
+   * 들리는 위치와 예약해 둔 길이는 유지하고, 템포가 바뀌거나 반복 중 박자가 바뀌면 같은 마디 위치로 옮깁니다.
    *
    * @returns 기준점이나 구간이 바뀌었으면 true
    */
@@ -742,20 +743,22 @@ export class PlaybackController {
     const previous = this.loopConfig;
     const next = this.readLoopConfig(project);
     this.loopConfig = next;
-    const unchanged = previous === next || (!!previous && !!next && previous.timingKey === next.timingKey
-      && previous.span?.start === next.span?.start && previous.span?.end === next.span?.end);
+    const retimed = !!previous && previous.timingKey !== next.timingKey
+      && (previous.tempoKey !== next.tempoKey || this.loopEnabled || !!previous.span);
+    const unchanged = !!previous && !retimed
+      && previous.span?.start === next.span?.start && previous.span?.end === next.span?.end;
     if (unchanged || !this.playbackAnchor) return false;
 
     const unrolledNow = getTimelineTimeAtAudioTime(this.playbackAnchor, this.engine.getCurrentTime());
     const now = locateInLoop(this.loop, unrolledNow).time;
     const ahead = Math.max(0, getUnrolledTime(this.loop, this.cursor) - unrolledNow);
     let time = now;
-    if (previous && next && previous.timingKey !== next.timingKey) {
+    if (previous && retimed) {
       const measure = previous.tempo.secondsToTick(now) / previous.measureTicks;
       time = next.tempo.tickToSeconds(measure * next.measureTicks);
     }
     this.moveAnchor(time);
-    const span = next?.span;
+    const span = next.span;
     this.loop = span && time < span.end ? span : null;
     this.cursor = locateInLoop(this.loop, time + ahead);
     // 이미 울리는 음도 새 구간 끝에서 멈춘다. 아직 시작하지 않은 음은 아래의 대조에서 다시 예약한다.

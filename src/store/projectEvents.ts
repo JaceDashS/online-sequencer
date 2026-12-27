@@ -49,7 +49,8 @@ export type AudioClipChangeEvent =
  */
 export type ProjectChangeEvent = 
   | { type: 'locator' }
-  | { type: 'bpm'; bpm: number }
+  /** 템포맵이 바뀌었습니다. `bpm`은 첫 템포입니다. `map`은 목록 전체를 협업 상대에게 보내야 할 때만 있습니다. */
+  | { type: 'bpm'; bpm: number; map?: { firstChanged: boolean } }
   | { type: 'timeSignature'; timeSignature: [number, number] }
   | { type: 'master'; changes: { volume?: number; pan?: number; effects?: Effect[] } }
   | { type: 'track'; trackId?: string }

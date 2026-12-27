@@ -28,7 +28,8 @@ interface ToolbarProps {
   /** 현재 BPM */
   bpm: number;
   /** BPM 변경 콜백 함수 */
-  onBpmChange: (bpm: number) => void;
+  /** `tick`은 바꾸는 템포가 시작하는 자리입니다. */
+  onBpmChange: (bpm: number, tick: number) => void;
   /** 현재 초당 픽셀 수 (줌 레벨) */
   pixelsPerSecond: number;
   /** 줌 레벨 변경 콜백 함수 */
@@ -88,7 +89,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             timeSignature={timeSignature}
             onTimeSignatureChange={onTimeSignatureChange}
           />
-          <BpmControl initialBpm={bpm} onBpmChange={onBpmChange} />
+          <BpmControl onBpmChange={onBpmChange} />
           <QuantizeButton 
             isActive={ui.isQuantizeEnabled} 
             onToggle={ui.toggleQuantize}

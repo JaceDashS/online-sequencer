@@ -31,6 +31,7 @@
 - [Mixer](40-mixer.md) — Reference for this topic
 - [Clipboard](50-clipboard.md) — Parts, notes, text fields and new items in view.
 - [Ruler](60-ruler.md) — Reference for this topic
+- [Tempo Changes](65-tempo-changes.md) — Tempo markers on the ruler, editing and sync.
 - [Shortcuts](70-shortcuts.md) — Reference for this topic
 - [Toolbar](80-toolbar.md) — Reference for this topic
 - [Tracklist](90-tracklist.md) — Reference for this topic

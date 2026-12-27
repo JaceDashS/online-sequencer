@@ -10,13 +10,14 @@ import { showWarning } from '../../utils/toastStore';
 import { CollaborationManager } from './CollaborationManager';
 import { ConflictResolver } from './ConflictResolver';
 import { addTrack, removeTrack, updateTrack } from '../../store/actions/trackActions';
-import { setMasterEffects, updateMasterPan } from '../../store/projectActions';
+import { setMasterEffects, setTempoMap, updateMasterPan } from '../../store/projectActions';
 import { notifyProjectChange } from '../../store/projectEvents';
 import { getProject, setProject } from '../../store/projectState';
 import { migrateProjectAtLoad } from '../../store/projectMigration';
 import { subscribeToProjectChanges, subscribeToTrackChanges, subscribeToMidiPartChanges, subscribeToMidiNoteChanges, subscribeToAudioClipChanges } from '../../store/projectEvents';
 import type { ProjectChangeEvent, TrackChangeEvent, MidiPartChangeEvent, MidiNoteChangeEvent } from '../../store/projectEvents';
 import { createSimpleTiming, getBpm, getTimeSignature } from '../../utils/midiTickUtils';
+import { readTempoMap } from '../../domain/timing/tempoMap';
 import { clearTimingCache } from '../../domain/timing/timingCache';
 import type { P2PMessage, RemoteChange, InitialStateMessage, ChangeMessage } from './types/p2p';
 import { getP2PMessageIdentity } from './messageIdentity';
@@ -114,6 +115,7 @@ export class SyncManager {
   
   // 충돌 대기 중인 변경사항 (로컬 변경사항)
   private pendingLocalChanges: Map<string, RemoteChange> = new Map();
+  private sentTempoMapAt = 0;
   private pendingLocalChangeTimers: Map<string, ReturnType<typeof setTimeout>> = new Map();
   
   private mixerWinners = new Map<string, RemoteChange>();
@@ -485,7 +487,8 @@ export class SyncManager {
       // 충돌 감지 및 해결
       const resolvedChange = this.resolveConflictIfNeeded(change);
       this.applyRemoteChange(resolvedChange, changeMessage.data.trackOrder);
-      if (changesTrackOrder(resolvedChange)) {
+      // 템포맵은 통째로 바뀌므로 보낸 쪽에도 돌려줘 모두가 호스트의 순서를 따르게 합니다.
+      if (changesTrackOrder(resolvedChange) || resolvedChange.type === 'tempo-map') {
         this.sendBroadcastChange(resolvedChange);
         if (change.type === 'track-add' && change.trackId) this.releaseChildren(change.trackId); // Acknowledge optimistic adds with the authoritative lane order.
         return;
@@ -621,6 +624,7 @@ export class SyncManager {
       case 'midi-note':
         return `${change.type}:${change.partId}:${change.noteId}`;
       case 'bpm':
+      case 'tempo-map':
       case 'time-signature':
         return change.type;
       default:
@@ -807,8 +811,18 @@ export class SyncManager {
           break;
         }
 
+        case 'tempo-map': {
+          const tempoMap = readTempoMap(change.value);
+          if (!tempoMap) return;
+          // 내가 그 뒤에 다시 보낸 목록이 있으면 호스트가 돌려준 예전 목록은 건너뜁니다.
+          if (change.clientId === this.clientId && change.timestamp < this.sentTempoMapAt) return;
+          setTempoMap(tempoMap);
+          break;
+        }
+
         case 'bpm': {
           // BPM 변경
+          if (change.inTempoMap) return;
           const bpm = change.value as number;
           if (!project.timing) {
             const timeSignature = getTimeSignature(project);
@@ -861,8 +875,7 @@ export class SyncManager {
         return;
       }
       // 로컬 변경사항을 RemoteChange로 변환
-      const change = this.projectChangeToRemoteChange(event);
-      if (change) {
+      for (const change of this.projectChangeToRemoteChanges(event)) {
         if (this.isHost) {
           this.broadcastChange(change);
         } else {
@@ -970,6 +983,22 @@ export class SyncManager {
       ...base, type, value: event.changes[key],
       ...(key === 'instrument' && event.changes.midiProgram && { midiProgram: event.changes.midiProgram }),
     }]);
+  }
+
+  /** 템포 변화가 있는 곡은 목록을 보내고, 첫 템포가 바뀌었으면 예전 클라이언트가 따를 `bpm`도 보냅니다. */
+  private projectChangeToRemoteChanges(event: ProjectChangeEvent): RemoteChange[] {
+    if (event.type !== 'bpm' || !event.map) {
+      const change = this.projectChangeToRemoteChange(event);
+      return change ? [change] : [];
+    }
+    const timestamp = Date.now();
+    const value = (getProject().timing?.tempoMap ?? []).map(({ tick, mpqn }) => ({ tick, mpqn }));
+    this.sentTempoMapAt = timestamp;
+    const changes: RemoteChange[] = [{ type: 'tempo-map', value, timestamp, clientId: this.clientId }];
+    if (event.map.firstChanged) {
+      changes.push({ type: 'bpm', value: event.bpm, inTempoMap: true, timestamp, clientId: this.clientId });
+    }
+    return changes;
   }
 
   /**

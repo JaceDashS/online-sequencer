@@ -1,4 +1,4 @@
-import type { Effect, MidiNote } from '../types/project';
+import type { Effect, MidiNote, TempoEvent } from '../types/project';
 import { getProject } from './projectState';
 import { notifyProjectChange } from './projectEvents';
 import { createSimpleTiming, getBpm, getTimeSignature, getPpqn } from '../utils/midiTickUtils';
@@ -19,35 +19,29 @@ import { getAudioClips, putAudioClip } from './actions/audioClipActions';
  */
 
 /**
- * 프로젝트의 BPM을 업데이트합니다.
- * 
- * @param bpm - 새로운 BPM 값 (Beats Per Minute)
- * 
- * @remarks
- * timing.tempoMap[0]을 업데이트합니다.
+ * 템포맵을 통째로 바꿉니다. tick 데이터는 그대로이므로 구독자는 bpm 이벤트 하나로 초 단위 값을 다시 계산합니다.
+ *
+ * @param tempoMap - tick 0에서 시작하는 오름차순 목록
+ */
+export const setTempoMap = (tempoMap: TempoEvent[]): void => {
+  const project = getProject();
+  project.timing ??= createSimpleTiming(getBpm(project), getTimeSignature(project));
+  const previous = project.timing.tempoMap;
+  const firstChanged = previous[0]?.mpqn !== tempoMap[0].mpqn;
+  // 템포가 하나뿐인 곡은 예전처럼 bpm만 보냅니다.
+  const shared = previous.length > 1 || tempoMap.length > 1;
+  project.timing.tempoMap = tempoMap;
+  clearTimingCache();
+  notifyProjectChange({ type: 'bpm', bpm: getBpm(project), ...(shared && { map: { firstChanged } }) });
+};
+
+/**
+ * 곡의 첫 템포를 바꿉니다. 뒤의 템포 변화는 그대로입니다.
  * 파트 수와 관계없이 bpm 이벤트 하나를 발행합니다.
  */
 export const updateBpm = (bpm: number): void => {
-  const project = getProject();
-  
-  // timing 필드 초기화 (없으면 생성)
-  if (!project.timing) {
-    const timeSignature = getTimeSignature(project);
-    project.timing = createSimpleTiming(bpm, timeSignature);
-  } else {
-    // tempoMap[0] 업데이트 (tick=0의 템포 이벤트)
-    if (project.timing.tempoMap.length === 0) {
-      project.timing.tempoMap.push({ tick: 0, mpqn: 60000000 / bpm });
-    } else {
-      project.timing.tempoMap[0].mpqn = 60000000 / bpm;
-    }
-  }
-  
-  // BPM 변경 시 시간 변환 캐시 클리어 (템포맵 변경됨)
-  clearTimingCache();
-  
-  // tick 데이터는 그대로이므로 구독자는 bpm 이벤트 하나로 초 단위 값을 다시 계산한다.
-  notifyProjectChange({ type: 'bpm' as const, bpm });
+  const [, ...rest] = getProject().timing?.tempoMap ?? [];
+  setTempoMap([{ tick: 0, mpqn: 60000000 / bpm }, ...rest]);
 };
 
 /**
@@ -153,6 +147,16 @@ export function applyTimeSignatureChange(action: TimeSignatureAction, undo = fal
       { id: clip.id, startTick: clip.startTick }, value => ({ ...value, startTick: tick(value.startTick) }),
     );
     putAudioClip({ ...clip, startTick });
+  }
+  // 템포 변화도 같은 마디 위치에 남깁니다. 반올림으로 겹치면 한 tick씩 밀어 잃지 않습니다.
+  const tempoMap = project.timing!.tempoMap;
+  if (tempoMap.length > 1) {
+    let last = -1;
+    setTempoMap(tempoMap.map(event => {
+      const moved = convert(event, value => ({ ...value, tick: Math.max(last + 1, tick(value.tick)) }));
+      last = moved.tick;
+      return moved;
+    }));
   }
   notifyProjectChange({ type: 'timeSignature' as const, timeSignature: signature });
 }

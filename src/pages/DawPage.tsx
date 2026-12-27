@@ -165,14 +165,8 @@ const DawPage: React.FC = () => {
   }, []);
 
   // BPM 및 Time Signature 변경 핸들러
-  const handleBpmChange = React.useCallback((newBpm: number) => {
-
-
-
-    editBpm(newBpm);
-
-
-
+  const handleBpmChange = React.useCallback((newBpm: number, tick: number) => {
+    editBpm(newBpm, tick);
   }, []);
 
   const handleTimeSignatureChange = React.useCallback((newTimeSignature: [number, number]) => {

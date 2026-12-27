@@ -10,13 +10,17 @@ import { getProject, findTrackById, findMidiPartById, findMidiPartsByTrackId } f
 import { addTrack, removeTrack, updateTrack } from './trackActions';
 import { addMidiPart, removeMidiPart } from '../midiPartActions';
 import {
-  applyTimeSignatureChange, setMasterEffects, updateBpm, updateMasterPan, updateMasterVolume, updateTimeSignature,
+  applyTimeSignatureChange, setMasterEffects, setTempoMap, updateMasterPan, updateMasterVolume, updateTimeSignature,
 } from '../projectActions';
 import {
   addPartLevelHistoryEntry, flushPendingHistory, getPartLevelHistory, remapHistoryTrackId,
   type EditAction, type MidiPartLevelAction,
 } from '../history/partHistory';
-import { getBpm, getTimeSignature } from '../../utils/midiTickUtils';
+import { getTimeSignature } from '../../utils/midiTickUtils';
+import {
+  applyTempoChanges, matchesTempo, MAX_TEMPO_EVENTS, sameTempo, tempoEventAt, tempoIndexAt, type TempoChange,
+} from '../../domain/timing/tempoMap';
+import { showWarning } from '../../utils/toastStore';
 
 // ---------------------------------------------------------------------------
 // ジェスチャー単位のまとめ
@@ -66,7 +70,7 @@ function push(entry: MidiPartLevelAction, key?: string): void {
 // 値の編集
 // ---------------------------------------------------------------------------
 
-type Field = 'volume' | 'pan' | 'name' | 'instrument' | 'effects' | 'bpm';
+type Field = 'volume' | 'pan' | 'name' | 'instrument' | 'effects';
 /** 악기를 고르면 불러온 음색이 함께 버려지므로, 되돌릴 수 있게 둘을 한 값으로 기록합니다. */
 type InstrumentValue = Pick<Track, 'instrument' | 'midiProgram'>;
 type Value = number | string | Effect[] | InstrumentValue | undefined;
@@ -75,7 +79,6 @@ interface ValueData { trackId: string | null; field: Field; from: Value; to: Val
 
 function read({ trackId, field }: Pick<ValueData, 'trackId' | 'field'>): Value {
   const project = getProject();
-  if (field === 'bpm') return getBpm(project);
   if (trackId === null) {
     if (field === 'volume') return project.masterVolume ?? 1;
     if (field === 'pan') return project.masterPan ?? 0;
@@ -89,8 +92,7 @@ function read({ trackId, field }: Pick<ValueData, 'trackId' | 'field'>): Value {
 }
 
 function write({ trackId, field }: ValueData, value: Value): void {
-  if (field === 'bpm') updateBpm(value as number);
-  else if (field === 'instrument') updateTrack(trackId!, structuredClone(value as InstrumentValue));
+  if (field === 'instrument') updateTrack(trackId!, structuredClone(value as InstrumentValue));
   else if (trackId !== null) updateTrack(trackId, { [field]: structuredClone(value) });
   else if (field === 'volume') updateMasterVolume(value as number);
   else if (field === 'pan') updateMasterPan(value as number);
@@ -145,7 +147,6 @@ export function editTrack(trackId: string, updates: Partial<Pick<Track, 'volume'
 
 export const editMasterVolume = (volume: number): void => record(null, 'volume', () => updateMasterVolume(volume), '');
 export const editMasterPan = (pan: number): void => record(null, 'pan', () => updateMasterPan(pan), '');
-export const editBpm = (bpm: number): void => record(null, 'bpm', () => updateBpm(bpm), '');
 
 /**
  * 이펙터 목록의 편집 하나를 기록한다. `trackId`가 null이면 마스터이다.
@@ -181,6 +182,87 @@ export function editTimeSignature(next: [number, number]): void {
   updateTimeSignature(next);
   const top = undoStack[undoStack.length - 1];
   if ((num !== next[0] || den !== next[1]) && top?.type === 'timeSignature') remember(top, 'meter');
+}
+
+// ---------------------------------------------------------------------------
+// テンポの変化
+// ---------------------------------------------------------------------------
+
+interface TempoData { tempo: TempoChange[] }
+
+const tempoMapNow = () => getProject().timing?.tempoMap ?? [];
+
+function tempoAction(data: TempoData): EditAction {
+  return {
+    type: 'edit',
+    data,
+    // 그 뒤에 협업 상대가 바꾼 자리는 덮어쓰지 않는다. 다른 자리의 변화는 그대로 둔다.
+    canApply: undo => matchesTempo(tempoMapNow(), data.tempo, undo),
+    apply: undo => {
+      last = null;
+      setTempoMap(applyTempoChanges(tempoMapNow(), data.tempo, undo));
+    },
+  };
+}
+
+function recordTempo(changes: TempoChange[], gestureKey?: string): void {
+  flushPendingHistory();
+  setTempoMap(applyTempoChanges(tempoMapNow(), changes));
+  const key = gestureKey === undefined ? undefined : `tempo:${gestureKey}`;
+  const previous = key ? ongoing(key) : null;
+  if (previous?.type !== 'edit') {
+    push(tempoAction({ tempo: changes }), key);
+    return;
+  }
+  const [first] = (previous.data as TempoData).tempo;
+  first.to = changes[0].to;
+  // 되돌아온 조작은 남길 것이 없다.
+  if (sameTempo(first.from, first.to)) getPartLevelHistory().undoStack.pop();
+  else remember(previous, key!);
+}
+
+/** `tick`에 있는 템포의 BPM을 바꾼다. 툴바의 휠과 끌기는 한 조작으로 합친다. */
+export function editBpm(bpm: number, tick = 0): void {
+  const event = tempoEventAt(tempoMapNow(), tick);
+  const to = 60_000_000 / bpm;
+  if (!event || sameTempo(event.mpqn, to)) return;
+  recordTempo([{ tick, from: event.mpqn, to }], String(tick));
+}
+
+/**
+ * `tick`에 템포 변화를 더한다. 들리는 것이 바뀌지 않도록 그 자리에 적용 중인 값으로 만든다.
+ * @returns 그 자리에 변화가 있으면 true
+ */
+export function addTempoChange(tick: number): boolean {
+  const map = tempoMapNow();
+  if (tempoEventAt(map, tick)) return true;
+  if (map.length >= MAX_TEMPO_EVENTS) {
+    showWarning(`A project can have up to ${MAX_TEMPO_EVENTS} tempo changes.`);
+    return false;
+  }
+  recordTempo([{ tick, from: null, to: map[tempoIndexAt(map, tick)]?.mpqn ?? 500_000 }]);
+  return true;
+}
+
+/** tick 0의 템포는 남긴다. 여러 개를 지워도 실행 취소 한 번이다. */
+export function removeTempoChanges(ticks: number[]): void {
+  const map = tempoMapNow();
+  const changes = ticks.flatMap(tick => {
+    const event = tick > 0 ? tempoEventAt(map, tick) : undefined;
+    return event ? [{ tick, from: event.mpqn, to: null }] : [];
+  });
+  if (changes.length) recordTempo(changes);
+}
+
+/** 템포 변화를 옮긴다. 옮긴 자리에 있던 변화는 옮겨 온 것으로 바뀐다. */
+export function moveTempoChange(from: number, to: number): void {
+  const map = tempoMapNow();
+  const event = tempoEventAt(map, from);
+  if (!event || from <= 0 || to <= 0 || from === to) return;
+  recordTempo([
+    { tick: from, from: event.mpqn, to: null },
+    { tick: to, from: tempoEventAt(map, to)?.mpqn ?? null, to: event.mpqn },
+  ]);
 }
 
 // ---------------------------------------------------------------------------

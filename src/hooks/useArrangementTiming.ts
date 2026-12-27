@@ -3,6 +3,7 @@ import { getProject, subscribeToProjectChanges } from '../store/projectStore';
 import { createArrangementGrid } from '../components/EventDisplay/arrangementGrid';
 import { getPpqn, getTimeSignature } from '../utils/midiTickUtils';
 import { clipEndTick } from '../domain/audio/audioClips';
+import type { TempoEvent } from '../types/project';
 
 /** 격자와 타임라인 폭을 바꾸는 값만 모은 문자열입니다. 같으면 다시 렌더링하지 않습니다. */
 function readTimingKey(): string {
@@ -23,6 +24,6 @@ export function useArrangementTiming() {
   return useMemo(() => {
     const [tempoMap, meter, ppqn, endTick] = JSON.parse(key);
     const grid = createArrangementGrid(tempoMap, meter, ppqn);
-    return { grid, contentEndSeconds: grid.tickTime(endTick) };
+    return { grid, contentEndSeconds: grid.tickTime(endTick), tempoMap: tempoMap as TempoEvent[] };
   }, [key]);
 }

@@ -209,7 +209,7 @@
   width: 2px;
   background-color: #4a9eff;
   pointer-events: none;
-  z-index: 6;
+  z-index: 5;
   transform: translateX(-1px);
 }
 
@@ -235,6 +235,6 @@
   width: 2px;
   background-color: #4a9eff;
   pointer-events: none;
-  z-index: 6;
+  z-index: 5;
   transform: translateX(-1px);
 }

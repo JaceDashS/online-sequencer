@@ -44,9 +44,11 @@ export interface InitialStateMessage extends P2PMessage {
  * 원격 변경사항 타입
  */
 export interface RemoteChange {
-  type: 'track-add' | 'track-remove' | 'channel-name' | 'channel-instrument' | 'channel-volume' | 'channel-pan' | 'channel-effect' | 'master-pan' | 'master-effect' | 'midi-part' | 'midi-note' | 'time-signature' | 'bpm' | 'audio-clip';
+  type: 'track-add' | 'track-remove' | 'channel-name' | 'channel-instrument' | 'channel-volume' | 'channel-pan' | 'channel-effect' | 'master-pan' | 'master-effect' | 'midi-part' | 'midi-note' | 'time-signature' | 'bpm' | 'tempo-map' | 'audio-clip';
   /** `channel-instrument`와 함께, 불러온 음색을 되살릴 때만 보냅니다. */
   midiProgram?: Track['midiProgram'];
+  /** `bpm`과 함께. 같은 편집이 `tempo-map`으로도 왔으므로 템포맵을 아는 쪽은 건너뜁니다. */
+  inTempoMap?: boolean;
   trackId?: string;
   clipId?: string;
   partId?: string;

@@ -228,6 +228,17 @@ await test('changing the tempo during a loop keeps the bar position', async () =
   assert.deepEqual(onsets, [[61, 1], [60, 2], [61, 5], [60, 6], [61, 9]]);
 });
 
+await test('changing the tempo without a loop keeps the bar position', async () => {
+  await play(song(null), 0, { loop: false, metronome: true });
+  runUntil(1 + LEAD);
+  updateBpm(60);
+  await flush();
+  assert.equal(round(controller.locateAudioTime(now)!.time), 2, '1초(2박)는 60 BPM에서 2초이다');
+  runUntil(3 + LEAD);
+  assert.deepEqual(heard(10).filter(([midi]) => midi === 60).map(([, at]) => at), [round(3 + LEAD)]);
+  controller.stop();
+});
+
 await test('turning the loop off continues linearly', async () => {
   await play(song([1, 2]), 2);
   runUntil(LEAD + 4.6); // 세 번째 회차의 곡 위치 2.6초

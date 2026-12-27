@@ -1,16 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
 import styles from './BpmControl.module.css';
 import { useNonPassiveWheel } from '../../hooks/useNonPassiveWheel';
+import { usePlayheadTempo } from '../../hooks/usePlayheadTempo';
+import { formatBpm } from '../../domain/timing/tempoMap';
 
 interface BpmControlProps {
-  initialBpm?: number;
-  onBpmChange?: (bpm: number) => void;
+  onBpmChange?: (bpm: number, tick: number) => void;
 }
 
-// 저장된 템포에서 역산한 BPM은 109.99991처럼 어긋나므로 표시할 때만 소수 첫째 자리로 맞춘다.
-const formatBpm = (bpm: number) => String(Math.round(bpm * 10) / 10);
-
-const BpmControl: React.FC<BpmControlProps> = ({ initialBpm = 120, onBpmChange }) => {
+// 저장된 템포에서 역산한 BPM은 109.99991처럼 어긋나므로 formatBpm은 표시할 때만 소수 첫째 자리로 맞춘다.
+const BpmControl: React.FC<BpmControlProps> = ({ onBpmChange }) => {
+  // 재생 헤드 위치의 템포를 보여 준다.
+  const { bpm: initialBpm, tick } = usePlayheadTempo();
   const [bpm, setBpm] = useState(initialBpm);
   const [previousInitialBpm, setPreviousInitialBpm] = useState(initialBpm);
   const [inputValue, setInputValue] = useState<string>(formatBpm(initialBpm));
@@ -22,11 +23,13 @@ const BpmControl: React.FC<BpmControlProps> = ({ initialBpm = 120, onBpmChange }
   const inputRef = useRef<HTMLInputElement>(null);
   // BPM이 바뀌면 드래그 구독이 다시 만들어지므로 이동 여부는 ref에 둔다.
   const hasMovedRef = useRef(false);
+  // 입력하거나 끄는 동안 재생 헤드가 다른 구간으로 가도, 시작할 때 보던 템포를 바꾼다.
+  const targetRef = useRef(tick);
 
   // Prop 변경은 다음 렌더 전에 내부 표시 상태에 반영합니다.
   if (initialBpm !== previousInitialBpm) {
     setPreviousInitialBpm(initialBpm);
-    if (!isInputFocused && initialBpm !== bpm) {
+    if (!isInputFocused && !isDragging && initialBpm !== bpm) {
       setBpm(initialBpm);
       setInputValue(formatBpm(initialBpm));
     }
@@ -76,11 +79,16 @@ const BpmControl: React.FC<BpmControlProps> = ({ initialBpm = 120, onBpmChange }
     
     setBpm(numValue);
     setInputValue(numValue.toString());
-    onBpmChange?.(numValue);
+    onBpmChange?.(numValue, targetRef.current);
+    if (targetRef.current !== tick) {
+      setBpm(initialBpm);
+      setInputValue(formatBpm(initialBpm));
+    }
     setIsInputFocused(false);
   };
 
   const handleInputFocus = () => {
+    targetRef.current = tick;
     setIsInputFocused(true);
     setInputValue(formatBpm(bpm));
   };
@@ -100,7 +108,7 @@ const BpmControl: React.FC<BpmControlProps> = ({ initialBpm = 120, onBpmChange }
     if (newBpm !== bpm) {
       setBpm(newBpm);
       setInputValue(newBpm.toString());
-      onBpmChange?.(newBpm);
+      onBpmChange?.(newBpm, tick);
     }
   };
   const wheelRef = useNonPassiveWheel<HTMLDivElement>(handleWheel);
@@ -113,6 +121,7 @@ const BpmControl: React.FC<BpmControlProps> = ({ initialBpm = 120, onBpmChange }
     
     // 입력 필드를 직접 클릭한 경우도 드래그 시작 가능 (마우스 이동 시에만 드래그)
     hasMovedRef.current = false;
+    targetRef.current = tick;
     setIsDragging(true);
     setDragStartY(e.clientY);
     setDragStartBpm(bpm);
@@ -142,7 +151,7 @@ const BpmControl: React.FC<BpmControlProps> = ({ initialBpm = 120, onBpmChange }
         if (clampedBpm !== bpm) {
           setBpm(clampedBpm);
           setInputValue(clampedBpm.toString());
-          onBpmChange?.(clampedBpm);
+          onBpmChange?.(clampedBpm, targetRef.current);
         }
       }
     };
@@ -160,6 +169,10 @@ const BpmControl: React.FC<BpmControlProps> = ({ initialBpm = 120, onBpmChange }
           }
         }, 0);
       }
+      if (targetRef.current !== tick) {
+        setBpm(initialBpm);
+        setInputValue(formatBpm(initialBpm));
+      }
       setIsDragging(false);
     };
 
@@ -170,7 +183,7 @@ const BpmControl: React.FC<BpmControlProps> = ({ initialBpm = 120, onBpmChange }
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [isDragging, dragStartY, dragStartBpm, bpm, onBpmChange, isInputFocused]);
+  }, [isDragging, dragStartY, dragStartBpm, bpm, onBpmChange, isInputFocused, initialBpm, tick]);
 
   return (
     <div className={styles.bpmControl} ref={containerRef}>

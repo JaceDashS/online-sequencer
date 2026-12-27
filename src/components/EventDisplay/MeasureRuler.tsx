@@ -9,6 +9,8 @@ import { useSongRange } from '../../hooks/useSongRange';
 import { getPlaybackLoop, subscribePlaybackTime } from '../../utils/playbackTimeStore';
 import { calculateTotalWidth } from './EventDisplayCalculations';
 import { useArrangementTiming } from '../../hooks/useArrangementTiming';
+import { layoutTempoMarkers } from './tempoMarkerLayout';
+import { TempoMarkers } from './TempoMarkers';
 import type { EditorBeat } from '../../domain/timing/partTimeMapper';
 import { useNonPassiveWheel } from '../../hooks/useNonPassiveWheel';
 
@@ -69,7 +71,7 @@ const MeasureRuler: React.FC<MeasureRulerProps> = ({
   const rangeLocked = disableInteraction ? ownsTimelineScrollbar : ui.editingPartId !== null;
 
   // 격자는 템포맵을 따르고, 폭은 마지막 클립까지 늘어난다.
-  const { grid, contentEndSeconds } = useArrangementTiming();
+  const { grid, contentEndSeconds, tempoMap } = useArrangementTiming();
   const totalWidth = useMemo(() => {
     return calculateTotalWidth(bpm, pixelsPerSecond, contentEndSeconds);
   }, [bpm, pixelsPerSecond, contentEndSeconds]);
@@ -350,6 +352,10 @@ const MeasureRuler: React.FC<MeasureRulerProps> = ({
     return markers;
   }, [editorBeats, grid, pixelsPerSecond, startTime, totalWidth, drawFromPx, drawToPx]);
 
+  const tempoGroups = useMemo(() => layoutTempoMarkers(
+    tempoMap, tick => (grid.tickTime(tick) - startTime) * pixelsPerSecond,
+  ), [tempoMap, grid, startTime, pixelsPerSecond]);
+
   // 초 마커 생성 (10초마다, 메모이제이션)
   // totalWidth와 일치하도록 고정된 시간 범위 사용 (4/4 박자 기준)
   const totalSeconds = startTime + totalWidth / pixelsPerSecond;
@@ -414,11 +420,14 @@ const MeasureRuler: React.FC<MeasureRulerProps> = ({
             style={{ left: `${marker.x}px` }}
           >
             <div className={styles.secondLine} />
-            <div className={styles.secondLabel}>{marker.seconds}s</div>
+            {/* 템포 표시가 가리는 자리의 초 표시는 적지 않는다. */}
+            {!tempoGroups.some(group => group.x < marker.x + 30 && group.x + group.width > marker.x) && (
+              <div className={styles.secondLabel}>{marker.seconds}s</div>
+            )}
           </div>
         ))}
     </>
-  ), [allMarkers, secondMarkers]);
+  ), [allMarkers, secondMarkers, tempoGroups]);
 
   const playheadTargetRef = useRef(0);
   const playheadRenderRef = useRef<number | null>(null);
@@ -491,6 +500,9 @@ const MeasureRuler: React.FC<MeasureRulerProps> = ({
     if (disableInteraction || ui.editingPartId !== null) {
       return;
     }
+
+    // 오른쪽과 가운데 버튼은 재생 헤드를 옮기지 않는다. 오른쪽 버튼은 템포 메뉴를 연다.
+    if (e.button !== 0) return;
 
     // 플레이 헤드 자체를 클릭한 경우는 무시 (플레이 헤드의 onMouseDown에서 처리)
     if (e.target instanceof HTMLElement && e.target.classList.contains(styles.playhead)) {
@@ -577,6 +589,19 @@ const MeasureRuler: React.FC<MeasureRulerProps> = ({
         onMouseDown={handleRulerMouseDown}
       >
         {markerElements}
+        <TempoMarkers
+          groups={tempoGroups}
+          tempoMap={tempoMap}
+          grid={grid}
+          pixelsPerSecond={pixelsPerSecond}
+          startTime={startTime}
+          quantize={ui.isQuantizeEnabled}
+          // 에디터의 룰러는 읽기 전용이고, 에디터에 가려진 룰러도 조작하지 않는다.
+          readOnly={disableInteraction || !ownsTimelineScrollbar || ui.editingPartId !== null}
+          ruler={rulerContentRef}
+          from={drawFromPx}
+          to={drawToPx}
+        />
         {/* 반복·내보내기 범위 */}
         {songRange && (() => {
           const rangeStartX = (songRange.start - startTime) * pixelsPerSecond;

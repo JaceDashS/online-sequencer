@@ -109,13 +109,15 @@ interface RemoteChange {
     | 'midi-part'
     | 'midi-note'
     | 'time-signature'
-    | 'bpm';
+    | 'bpm'
+    | 'tempo-map';
   trackId?: string;
   partId?: string;
   noteId?: string;
   value: any;
   timestamp: number;
   clientId: string;
+  inTempoMap?: boolean; // bpm: 같은 편집의 tempo-map이 이미 담고 있음
 }
 
 // 세션 종료 (호스트 → 게스트). 서버에 방이 없어 room-closed를 보낼 수 없을 때만 사용
@@ -135,7 +137,7 @@ interface TransportMessage extends P2PMessage {
 
 **참고:**
 - 게스트는 DataChannel이 열리면 `state-request`를 보내고, 호스트가 `initial-state`로 응답합니다.
-- 타이밍 동기화는 tempo/time signature 맵 전체가 아니라 tick 0의 첫 이벤트만 반영됩니다.
+- 템포는 [Tempo Map](#tempo-map)을 따릅니다. 박자 동기화는 맵 전체가 아니라 tick 0의 첫 이벤트만 반영됩니다.
 - 마스터 동기화는 pan/effect만 적용되며, master volume은 프로토콜에서 제외되어 각 클라이언트에 로컬로 유지됩니다.
 
 ---
@@ -159,6 +161,27 @@ The guest advertises its protocol in a state request on each connection. The hos
 Mixer changes retain the winning write per property. Larger timestamps win, then lexicographically larger client IDs on a tie. Accepting a remote winner cancels an older trailing send on that property. Host corrections receive a fresh envelope identity.
 
 When a clip add arrives before its track, retain that clip’s subsequent operations in delivery order. Removing the pending clip cancels its queue. Removing its track discards pending children. After 1,024 waiting operations use an authoritative baseline to reconcile.
+
+## Tempo Map
+
+`tempo-map`의 `value`는 `{ tick: number; mpqn: number }[]` 전체이다. 프로토콜 버전은 3 그대로이다.
+
+- 보내기: 템포가 둘 이상이거나 둘 이상이던 곡이 바뀌면 `tempo-map`을 보낸다. 첫 템포도 바뀌었으면 이어서 `inTempoMap: true`인 `bpm`을 보낸다. 새 클라이언트는 그 `bpm`을 적용하지 않는다. 템포가 하나뿐인 곡은 이전처럼 `bpm`만 보낸다.
+- 검사: 항목 1개 이상 20,000개 이하, 첫 tick 0, tick은 엄격한 오름차순, `mpqn`은 1부터 16,777,215까지이다. 하나라도 어긋나면 메시지를 통째로 무시한다.
+- `inTempoMap`이 없는 `bpm`(이전 클라이언트)은 첫 템포만 바꾸고 뒤의 변화는 남긴다.
+- 순서: 호스트는 게스트의 `tempo-map`을 보낸 게스트를 포함한 모두에게 되돌려 보낸다. 게스트는 자신이 마지막으로 보낸 것보다 오래된 자신의 맵을 건너뛴다.
+- 충돌: 맵 전체가 하나의 대상이며 뒤의 것이 이긴다.
+- 참가: `initial-state`는 프로젝트 전체이므로 템포맵이 모두 간다.
+
+이전 클라이언트와 섞인 방:
+
+- 이전 클라이언트는 `tempo-map`을 경고 후 무시한다. 참가할 때 받은 맵은 재생에 쓰지만 마커는 보이지 않고, 그 뒤로는 첫 템포의 변화만 따라온다.
+- 이전 호스트는 게스트의 `tempo-map`을 다른 게스트에게 전달하지만 자신의 곡에는 반영하지 않는다. 새로 들어오는 참가자는 호스트의 맵을 받는다.
+- 20,000개보다 많은 변화를 가진 곡(큰 MIDI)은 참가할 때는 전달되지만 그 뒤의 `tempo-map`은 무시된다.
+
+- Input: 4/4 곡의 호스트와 게스트
+- Steps: 게스트가 3마디에 90 BPM을 더한다.
+- Result: `tempo-map` 하나가 가고 호스트가 모두에게 되돌려 보낸다. `bpm`은 보내지 않는다.
 
 ## Presence Messages
 
