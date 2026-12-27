@@ -136,3 +136,34 @@ flowchart LR
 ```
 
 [Specification](../../specs/collaboration/14-connection-flow.md#host-link-recovery) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#host-link-recovery)
+
+## Signaling Silence
+
+- Input: `connected`의 `data.heartbeatSeconds`와 이후 수신 시각
+- Output: 연결 상실 판단
+- Code: [SignalingClient.connect](../../../src/core/sync/SignalingClient.ts)
+
+감시 타이머는 연결마다 하나이며 마지막 메시지 시각을 기준으로 다음 검사를 예약한다. 예약보다 1초 넘게 늦게 실행되면 2초를 한 번 더 기다린다. 상실로 판단하면 `onclose`를 기다리지 않고 종료 함수를 호출한다. 종료한 연결의 이벤트와 타이머는 무효다. 새 연결을 만들기 전에 남아 있는 이전 연결도 버린다.
+
+```mermaid
+flowchart LR
+    A[Check] -->|Silence within limit| A
+    A -->|Over limit and late| B[Wait 2 s]
+    A -->|Over limit on time| C[Drop and reconnect]
+    B -->|Message arrived| A
+    B -->|Still silent| C
+```
+
+[Specification](../../specs/collaboration/14-connection-flow.md#signaling-silence) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#signaling-silence) · [Architecture](../../architecture/20-data-flow.md)
+
+## Signaling Reconnect
+
+- Input: 연결 종료, 방 복원 결과, `online` 이벤트
+- Output: 다음 연결 시도와 `onAwayChange`
+- Code: [SignalingClient](../../../src/core/sync/SignalingClient.ts) `scheduleReconnect`, `restoreInTurn`, [RoomPanel](../../../src/components/Toolbar/RoomPanel.tsx)
+
+룸 코드가 있으면 횟수 제한 없이 간격을 30초까지 늘린다. 방 복원이 끝나야 간격을 처음으로 돌린다. 복원 콜백이 오류를 던지면 연결을 닫고 다시 예약한다. 복원은 한 번에 하나만 실행해 등록 요청이 겹치지 않는다. 게스트의 재참가 거절과 409·429 거절은 `CollaborationManager`가 처리하므로 다시 시도하지 않는다. 첫 등록이 실패하면 룸 코드를 지운다. `disconnect`는 타이머와 `online` 구독을 해제한다.
+
+- Scenario: 서버 재시작 동안 30초 간격으로 시도하다가 `online` 이벤트가 오면 즉시 연결한다.
+
+[Specification](../../specs/collaboration/14-connection-flow.md#signaling-reconnect) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#signaling-reconnect) · [Architecture](../../architecture/20-data-flow.md)

@@ -78,6 +78,12 @@ Pulses per quarter note (PPQN) specifies how many MIDI ticks make up one quarter
 - Notes: Distinct from the signed-in account session and its CSRF token.
 - Related documentation: [Collaboration Contract](specs/collaboration/13-server-api.md).
 
+## Signaling Heartbeat
+
+- Definition: The message the signaling server sends on every open connection at the interval announced by `connected`. The app never answers it; long silence means the connection is lost.
+- Code: `heartbeatSeconds` and the silence check in `SignalingClient.connect`.
+- Related documentation: [Signaling Silence](specs/collaboration/14-connection-flow.md#signaling-silence).
+
 ## Lookahead Ledger
 
 - Definition: The multiset of still-future note onsets already handed to the audio engine. An edit keeps matching voices and cancels only removed future voices.

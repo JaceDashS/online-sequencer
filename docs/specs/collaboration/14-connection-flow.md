@@ -2,7 +2,7 @@
 
 **Document Version**: 2.0  
 **Software Version**: 0.1.0  
-**Last Updated**: 2026-11-03
+**Last Updated**: 2026-12-27
 
 > 2026-11-03에 jace-s 계약(`9416e01`)과 `src/core/sync`, `CollaborationButtons.tsx` 기준으로 다시 작성했습니다. 경로는 `https://api.jace-s.com` 기준입니다. API 상세는 [서버 API](13-server-api.md)를 따릅니다.
 
@@ -222,3 +222,23 @@ Electron에서 렌더러를 새로고침하거나 창을 닫으면 그 화면이
 게스트의 호스트 연결이 `disconnected`이면 5초 동안 자연 회복을 기다리고, 실패했거나 회복하지 않으면 위의 재시도를 시작한다. 재시도 중에는 세션을 유지하며 호스트를 "Connecting..."으로 표시하고 Leave는 모든 타이머를 취소한다. 재시도를 모두 쓰면 연결을 한 번 정리하고 "Host disconnected"를 표시하며, 이후 파일 열기와 새 참가가 가능하다. 재연결 중 편집은 대기열에 두었다가 새 채널에서 상태 요청보다 먼저 보내고, 이어서 호스트의 새 기준을 받는다. 호스트는 강퇴한 참가자의 offer를 받지 않는다.
 
 [Design](../../design/collaboration/14-connection-flow.md#host-link-recovery) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#host-link-recovery) · [Error handling](18-error-handling.md)
+
+## Signaling Silence
+
+서버의 `connected`에 양수 `data.heartbeatSeconds`가 있으면 클라이언트는 침묵을 감시한다. 모든 메시지가 생존 신호이며, 2.5 간격을 넘게 아무것도 오지 않으면 일반 연결 종료와 같이 다시 연결한다. 검사가 늦게 실행됐으면(숨은 탭, 잠자기) 대기 중인 메시지를 잠시 기다린 뒤 판단한다. 클라이언트는 heartbeat에 응답을 보내지 않는다. `heartbeatSeconds`를 보내지 않는 서버는 감시하지 않는다.
+
+- Input — 30초 간격의 heartbeat를 알린 뒤 close 없이 끊긴 연결
+- Steps — 75초가 넘게 아무 메시지도 오지 않는다.
+- Result — 새 연결을 열고 방을 복원한다. 이전 연결의 늦은 이벤트는 무시한다.
+
+[Design](../../design/collaboration/14-connection-flow.md#signaling-silence) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#signaling-silence)
+
+## Signaling Reconnect
+
+방이 열려 있는 동안에는 시도 횟수를 제한하지 않고 1·2·4·8·16초, 이후 30초 간격으로 다시 연결한다. 브라우저의 `online` 이벤트가 오면 바로 시도한다. 방이 없으면 최대 다섯 번이다. 호스트의 방 재등록이 네트워크 오류, 5xx, 시간 초과로 실패하면 연결을 닫고 같은 간격으로 다시 시도한다. 409·429 거절은 반복하지 않고 [Host Room Restore](#host-room-restore)를 따른다. 반복 실패는 처음 몇 번만 콘솔에 기록한다. 호스트의 시그널링이 없는 동안 방 패널은 "Reconnecting to the server. New participants cannot join until it is back."을 표시한다.
+
+- Input — 몇 분 동안 멈춘 서버와 방을 연 호스트
+- Steps — 서버가 돌아온다.
+- Result — 늦어도 30초 안에 다시 연결해 방을 재등록하고 안내 문구가 사라진다.
+
+[Design](../../design/collaboration/14-connection-flow.md#signaling-reconnect) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#signaling-reconnect)

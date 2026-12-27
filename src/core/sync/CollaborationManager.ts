@@ -532,6 +532,15 @@ export class CollaborationManager {
     return this.roomUnavailable;
   }
 
+  /** 방은 열려 있지만 시그널링이 끊겨 새 참가자를 받을 수 없는 상태 */
+  isSignalingAway(): boolean {
+    return this.signalingClient.isAway();
+  }
+
+  onSignalingAwayChange(callback: (away: boolean) => void): () => void {
+    return this.signalingClient.onAwayChange(callback);
+  }
+
   private setRoomUnavailable(unavailable: boolean): void {
     if (this.roomUnavailable === unavailable) return;
     this.roomUnavailable = unavailable;
@@ -736,8 +745,7 @@ export class CollaborationManager {
         this.sessionChangeCallbacks.forEach(cb => cb(null));
         return;
       }
-      // 다른 에러는 그대로 throw
-      console.error('[CollaborationManager] Failed to restore room state:', error);
+      // 그 밖의 오류는 SignalingClient가 기록하고 다시 연결합니다.
       throw error;
     }
   }

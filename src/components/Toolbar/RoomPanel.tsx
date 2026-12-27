@@ -24,6 +24,7 @@ interface RoomPanelProps {
   roomCode: string;
   isHost: boolean;
   roomUnavailable: boolean;
+  signalingAway: boolean;
   expiresAt: number | null;
   now: number;
   signedOut: boolean;
@@ -86,7 +87,7 @@ const getConnectionStateText = (state?: ConnectionState) => {
 };
 
 const RoomPanel: React.FC<RoomPanelProps> = ({
-  participants, roomCode, isHost, roomUnavailable, expiresAt, now, signedOut, allowCountdown, nameFallback,
+  participants, roomCode, isHost, roomUnavailable, signalingAway, expiresAt, now, signedOut, allowCountdown, nameFallback,
   onAllow, onStop, onKick, onLeave,
 }) => {
   const [manualCopy, setManualCopy] = useState<string | null>(null);
@@ -100,7 +101,7 @@ const RoomPanel: React.FC<RoomPanelProps> = ({
   const inviteLink = buildInviteLink(roomCode);
   const allowing = allowCountdown !== null && allowCountdown > 0;
   // 호스트에게 지금 할 일. 누군가 들어온 뒤에는 입장을 허용한 동안에만 보입니다.
-  const help = !isHost || roomUnavailable ? null
+  const help = !isHost || roomUnavailable || signalingAway ? null
     : allowing ? `People with the code can join for another ${allowCountdown}s.`
       : participants.length <= 1 ? 'Send the code to a friend, then press Allow. That lets people join for 1 minute.'
         : null;
@@ -134,6 +135,11 @@ const RoomPanel: React.FC<RoomPanelProps> = ({
         {roomUnavailable && (
           <div className={styles.roomExpiryHint}>
             The room code no longer works. New participants cannot join.
+          </div>
+        )}
+        {signalingAway && !roomUnavailable && (
+          <div className={styles.roomExpiryHint} role="status">
+            Reconnecting to the server. New participants cannot join until it is back.
           </div>
         )}
         {expiry && (

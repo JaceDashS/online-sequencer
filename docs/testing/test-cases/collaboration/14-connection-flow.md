@@ -210,3 +210,63 @@
 - Test: [connection-tests.ts](../../../../scripts/sync-tests/connection-tests.ts) — a queued large edit survives a peer reconnect · a kicked guest cannot reconnect with a new offer
 
 [Specification](../../../specs/collaboration/14-connection-flow.md#host-link-recovery) · [Design](../../../design/collaboration/14-connection-flow.md#host-link-recovery)
+
+## Signaling Silence
+
+- Input — `heartbeatSeconds:30`을 알리고 `onclose` 없이 조용해진 연결
+- Steps — 75초를 넘긴다. 이어 이전 연결의 늦은 이벤트를 전달한다.
+- Result — 새 연결을 만들고 늦은 이벤트는 영향이 없다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — more than two and a half silent intervals lose the connection without waiting for onclose · any message counts as life
+
+### Old Server
+- Input — `heartbeatSeconds`가 없거나 0인 `connected`
+- Steps — 10분 동안 메시지를 보내지 않는다.
+- Result — 연결을 유지한다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a server without heartbeats is not watched
+
+### Late Check
+- Input — 잠자기에서 깨어나 늦게 실행된 검사
+- Steps — 대기 시간 안에 메시지가 오는 경우와 오지 않는 경우를 재현한다.
+- Result — 메시지가 오면 유지하고 오지 않으면 다시 연결한다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a check that ran late waits for queued messages before deciding
+
+### Disconnect Clears Timers
+- Input — 감시 중인 연결
+- Steps — `disconnect` 뒤 `online` 이벤트를 보내고 시간을 진행한다.
+- Result — 새 연결 시도가 없다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — disconnect leaves no timer and no online listener behind
+
+[Specification](../../../specs/collaboration/14-connection-flow.md#signaling-silence) · [Design](../../../design/collaboration/14-connection-flow.md#signaling-silence)
+
+## Signaling Reconnect
+
+- Input — 방을 연 호스트와 10분 동안 멈춘 서버
+- Steps — 연결을 끊고 서버를 되살린다.
+- Result — 간격은 30초를 넘지 않고 오류 로그는 다섯 줄 이하이며 방을 재등록한다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — an open room keeps reconnecting with a capped delay and quiet logs
+
+### No Room
+- Input — 방이 없는 연결과 멈춘 서버
+- Steps — 연결을 끊는다.
+- Result — 다섯 번 뒤 멈춘다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — without a room reconnecting stops after five attempts
+
+### Online Event
+- Input — 다음 시도를 기다리는 호스트
+- Steps — `online` 이벤트를 보낸다.
+- Result — 바로 연결한다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — the online event tries at once
+
+### Temporary Registration Failure
+- Input — 소켓은 열리지만 방 등록이 503인 서버
+- Steps — 시간을 진행한 뒤 서버를 복구한다.
+- Result — 간격을 늘리며 재시도해 같은 방을 되찾는다. 그동안 방 패널에 안내가 보인다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a re-registration that fails for a while is retried until it succeeds · [collaboration.spec.ts](../../../../e2e/collaboration.spec.ts) — says that new people cannot join while the host has no signaling
+
+### Refused Registration
+- Input — 409 또는 429로 거절하는 서버와 게스트 없는 호스트
+- Steps — 재연결 후 10분을 진행한다.
+- Result — 복원 요청은 한 번이며 반복하지 않는다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a refused re-registration does not loop
+
+[Specification](../../../specs/collaboration/14-connection-flow.md#signaling-reconnect) · [Design](../../../design/collaboration/14-connection-flow.md#signaling-reconnect)

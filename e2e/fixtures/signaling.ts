@@ -15,6 +15,7 @@ export function createSignalingFixture() {
   const sockets = new Map<string, WebSocketRoute>();
   const unexpected: string[] = [];
   let roomLost = false;
+  let registrationDown = false;
 
   return {
     roomCode,
@@ -23,6 +24,12 @@ export function createSignalingFixture() {
       roomLost = true;
       await sockets.get(room.hostId)!.close();
     },
+    // The signaling connection of the host drops and re-registration fails until it is restored.
+    async loseHostSignaling() {
+      registrationDown = true;
+      await sockets.get(room.hostId)!.close();
+    },
+    restoreHostSignaling() { registrationDown = false; },
     assertExpectedMessages() { expect(unexpected).toEqual([]); },
     async install(context: BrowserContext) {
       await routeLocalRequests(context);
@@ -46,6 +53,9 @@ export function createSignalingFixture() {
           return request.headers().authorization
             ? route.fulfill({ status: 404, headers: corsHeaders, json: { success: false, error: 'ROOM_NOT_FOUND' } })
             : route.fulfill({ status: 429, headers: corsHeaders, json: { success: false, error: 'RATE_LIMITED' } });
+        }
+        if (registrationDown && method === 'POST' && pathname === roomsPath) {
+          return route.fulfill({ status: 503, headers: corsHeaders, json: { success: false } });
         }
         if (method === 'POST' && pathname === roomsPath) {
           room.hostId = request.postDataJSON().hostId;

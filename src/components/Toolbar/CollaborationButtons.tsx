@@ -39,6 +39,7 @@ const CollaborationButtons: React.FC = () => {
   const [joinRoomCode, setJoinRoomCode] = useState(() => getInviteCode() ?? '');
   const [isHost, setIsHost] = useState(false);
   const [roomUnavailable, setRoomUnavailable] = useState(false);
+  const [signalingAway, setSignalingAway] = useState(() => getCollaborationManager()?.isSignalingAway() ?? false);
   const [allowCountdown, setAllowCountdown] = useState<number | null>(null);
   const [hostCooldown, setHostCooldown] = useState<number | null>(null);
   const [roomExpiresAt, setRoomExpiresAt] = useState<number | null>(null);
@@ -196,6 +197,8 @@ const CollaborationButtons: React.FC = () => {
       showWarning('The room code no longer works, so new participants cannot join. Connected participants can continue.', 10000);
     });
 
+    const unsubscribeAway = collaborationManagerRef.current?.onSignalingAwayChange(setSignalingAway);
+
     const unsubscribeSession = collaborationManagerRef.current?.onSessionChange((nextRoomCode, endMessage) => {
       if (nextRoomCode) {
         setRoomCode(nextRoomCode);
@@ -227,6 +230,7 @@ const CollaborationButtons: React.FC = () => {
     return () => {
       unsubscribeSession?.();
       unsubscribeAvailability?.();
+      unsubscribeAway?.();
       // 메시지 핸들러 제거
       if (collaborationManagerRef.current) {
         collaborationManagerRef.current.offServerMessage('room-closed', handleRoomClosed);
@@ -524,6 +528,7 @@ const CollaborationButtons: React.FC = () => {
   const previewHosting = mode === 'idle' ? uiPreview.hosting : null;
   const viewMode: CollaborationMode = previewHosting ? 'hosting' : mode;
   const viewRoomUnavailable = !previewHosting && isHost && roomUnavailable;
+  const viewSignalingAway = !previewHosting && isHost && signalingAway;
   const viewRoomCode = previewHosting ? '0000' : roomCode;
   const viewIsHost = previewHosting ? true : isHost;
   // 이름은 명단에서 가져옵니다. 게스트는 호스트가 보낸 명단이 있으면 다른 게스트까지 보여줍니다.
@@ -734,6 +739,7 @@ const CollaborationButtons: React.FC = () => {
               roomCode={viewRoomCode}
               isHost={viewIsHost}
               roomUnavailable={viewRoomUnavailable}
+              signalingAway={viewSignalingAway}
               expiresAt={viewExpiresAt}
               now={expiryNow}
               signedOut={viewSessionStatus === 'signed-out'}

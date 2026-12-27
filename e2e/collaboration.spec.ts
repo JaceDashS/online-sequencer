@@ -286,6 +286,39 @@ test('keeps connected guests when the lost room cannot be recreated', async ({ b
   }
 });
 
+for (const theme of ['dark', 'light'] as const) {
+  test(`says that new people cannot join while the host has no signaling, ${theme} theme`, async ({ browser }) => {
+    const options = { baseURL: appOrigin, viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' } as const;
+    const hostContext = await browser.newContext(options);
+    const guestContext = await browser.newContext(options);
+    const signaling = createSignalingFixture();
+    try {
+      for (const context of [hostContext, guestContext]) {
+        await signaling.install(context);
+        await context.addInitScript(value => localStorage.setItem('theme', value), theme);
+      }
+      const host = await hostContext.newPage();
+      const guest = await guestContext.newPage();
+      await importQaProject(host);
+      await hostAndJoin(host, guest, signaling.roomCode);
+      await expect(trackHeader(guest, 'QA Piano')).toBeVisible({ timeout: joinTimeout });
+      await expect(host.getByText('Participants (2/4)')).toBeVisible();
+
+      // The panel says that the room cannot take new people while the host has no signaling.
+      await signaling.loseHostSignaling();
+      const away = host.getByText('Reconnecting to the server. New participants cannot join until it is back.', { exact: true });
+      await expect(away).toBeVisible();
+      await host.screenshot({ path: test.info().outputPath(`signaling-away-${theme}.png`) });
+      signaling.restoreHostSignaling();
+      await expect(away).toHaveCount(0, { timeout: joinTimeout });
+      await expect(host.getByText('Participants (2/4)')).toBeVisible();
+      signaling.assertExpectedMessages();
+    } finally {
+      await Promise.all([guestContext.close(), hostContext.close()]);
+    }
+  });
+}
+
 test('refuses every File, New entry for the host and the guest of a room', async ({ browser }) => {
   const options = { baseURL: appOrigin, viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' } as const;
   const hostContext = await browser.newContext(options);

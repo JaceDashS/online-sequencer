@@ -48,7 +48,7 @@ class CollaborationManager {
 }
 ```
 
-- 재연결 시 `SignalingClient`의 방 복원 콜백으로 호스트는 재등록, 게스트는 재참가를 시도합니다.
+- 재연결 시 `SignalingClient`의 방 복원 콜백으로 호스트는 재등록, 게스트는 재참가를 시도합니다. 침묵 감시와 재시도 규칙은 [연결 플로우](14-connection-flow.md#signaling-reconnect)를 따릅니다.
 
 ## 2. SignalingClient
 

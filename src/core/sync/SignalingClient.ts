@@ -30,6 +30,15 @@ const verboseLog = (message: string, ...args: unknown[]): void => {
   }
 };
 
+/** 방이 열려 있는 동안의 재연결 간격 상한 */
+const MAX_RECONNECT_DELAY_MS = 30_000;
+/** 서버 heartbeat 간격의 이 배수를 넘게 아무 메시지도 없으면 끊긴 것으로 봅니다. */
+const SILENCE_INTERVALS = 2.5;
+/** 예약보다 이만큼 늦게 실행된 검사는 탭 절전이나 컴퓨터 잠자기를 겪은 것으로 봅니다. */
+const LATE_CHECK_MS = 1000;
+/** 늦게 실행된 검사가 대기 중인 메시지를 기다리는 시간 */
+const LATE_CHECK_GRACE_MS = 2000;
+
 /**
  * 시그널링 메시지 타입 (WebRTC용)
  */
@@ -49,7 +58,7 @@ export interface SignalingMessage {
  * 서버 → 클라이언트 메시지
  */
 export interface ServerToClientMessage {
-  action: 'connected' | 'registered' | 'joined' | 'signaling' | 'error' | 'room-closed' | 'kicked' | 'allow-join-expired' | 'room-expiring' | 'room-session-expired' | 'participant-joined' | 'participant-left';
+  action: 'connected' | 'registered' | 'joined' | 'signaling' | 'error' | 'room-closed' | 'kicked' | 'allow-join-expired' | 'room-expiring' | 'room-session-expired' | 'participant-joined' | 'participant-left' | 'heartbeat';
   roomCode?: string;
   clientId?: string;
   data?: {
@@ -58,6 +67,8 @@ export interface ServerToClientMessage {
     participantId?: string;
     participantCount?: number;
     minutesLeft?: number;
+    /** connected: 서버가 이 간격(초)으로 heartbeat를 보냄 */
+    heartbeatSeconds?: number;
     roomCreatedAt?: number;
     type?: 'offer' | 'answer' | 'ice-candidate';
     from?: string;
@@ -135,6 +146,10 @@ export class SignalingClient {
   private connectingPromise: Promise<void> | null = null;
   private cancelConnection: (() => void) | null = null;
   private reconnectEnabled = true;
+  /** 방은 열려 있는데 시그널링이 없는 상태 */
+  private away = false;
+  private awayCallbacks: Array<(away: boolean) => void> = [];
+  private restoring: Promise<boolean> | null = null;
 
   constructor(_serverUrl?: string) {
     // Transport 인스턴스 가져오기 (플랫폼 자동 감지)
@@ -158,6 +173,9 @@ export class SignalingClient {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    // 열려 있지 않은데 close를 알리지 않은 이전 연결이 새 연결의 상태를 바꾸지 않게 먼저 버립니다.
+    this.cancelConnection?.();
+    globalThis.window?.addEventListener?.('online', this.handleOnline);
     let active = true;
     let settled = false;
     let socket: IWebSocket | null = null;
@@ -176,17 +194,36 @@ export class SignalingClient {
       if (error) rejectOpen(error);
       else resolveOpen();
     };
+    // 無通信の監視
+    let watch: ReturnType<typeof setTimeout> | null = null;
+    let lastMessageAt = 0;
+    let silenceLimit = 0;
+    const scheduleCheck = (delay: number, graced: boolean) => {
+      const due = Date.now() + delay;
+      watch = setTimeout(() => {
+        const now = Date.now();
+        const remaining = lastMessageAt + silenceLimit - now;
+        if (remaining >= 0) return scheduleCheck(Math.min(remaining, silenceLimit) + 1, false);
+        if (!graced && now - due > LATE_CHECK_MS) return scheduleCheck(LATE_CHECK_GRACE_MS, true);
+        console.warn('[SignalingClient] No message from the server; reconnecting');
+        // close 이벤트가 오지 않을 수 있으므로 기다리지 않고 일반 종료와 같은 길로 보냅니다.
+        stop(new Error('WebSocket connection lost'), true);
+      }, delay);
+    };
     const stop = (error: Error, reconnect: boolean) => {
       if (!active) return;
       active = false;
+      if (watch !== null) clearTimeout(watch);
       settle(error);
       if (this.ws === socket) this.ws = null;
       this.isConnected = false;
       if (this.cancelConnection === cancel) this.cancelConnection = null;
       socket?.close();
-      if (reconnect && this.reconnectEnabled && this.reconnectAttempts < this.maxReconnectAttempts) {
-        this.scheduleReconnect();
-      }
+      if (!reconnect || !this.reconnectEnabled) return;
+      // 방이 열려 있으면 횟수를 제한하지 않습니다.
+      if (this.roomCode !== null) this.setAway(true);
+      else if (this.reconnectAttempts >= this.maxReconnectAttempts) return;
+      this.scheduleReconnect();
     };
     const cancel = () => stop(new Error('WebSocket connection canceled'), false);
     this.cancelConnection = cancel;
@@ -196,11 +233,19 @@ export class SignalingClient {
     const open = () => {
       if (!active || settled) return;
       this.isConnected = true;
-      this.reconnectAttempts = 0;
       settle();
-      if (this.roomCode) {
-        this.restoreRoomState().catch(error => console.error('[SignalingClient] Failed to restore room state:', error));
+      if (!this.roomCode) {
+        this.reconnectAttempts = 0;
+        this.setAway(false);
+        return;
       }
+      // 방을 되찾기 전에는 재시도 간격을 처음으로 돌리지 않습니다.
+      void this.restoreInTurn().then(restored => {
+        if (!active) return;
+        if (!restored) return stop(new Error('Failed to restore the room'), true);
+        this.reconnectAttempts = 0;
+        this.setAway(false);
+      });
     };
     // The deadline settles pending even while the platform is still creating a socket.
     void Promise.resolve().then(() => this.transport.connectWebSocket(wsUrl)).then(created => {
@@ -210,8 +255,16 @@ export class SignalingClient {
       created.onopen = open;
       created.onmessage = event => {
         if (!active) return;
+        lastMessageAt = Date.now();
         try {
-          this.handleMessage(JSON.parse(event.data) as ServerToClientMessage);
+          const message = JSON.parse(event.data) as ServerToClientMessage;
+          const seconds = message.action === 'connected' ? message.data?.heartbeatSeconds : undefined;
+          // 이전 서버는 heartbeatSeconds를 보내지 않으므로 감시하지 않습니다.
+          if (watch === null && typeof seconds === 'number' && seconds > 0) {
+            silenceLimit = seconds * 1000 * SILENCE_INTERVALS;
+            scheduleCheck(silenceLimit + 1, false);
+          }
+          this.handleMessage(message);
         } catch (error) {
           console.error('[SignalingClient] Error parsing message:', error);
         }
@@ -235,14 +288,48 @@ export class SignalingClient {
     }
 
     this.reconnectAttempts++;
-    const delay = this.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1); // 지수 백오프
+    const delay = Math.min(MAX_RECONNECT_DELAY_MS,
+      this.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1)); // 지수 백오프
     this.reconnectTimer = window.setTimeout(() => {
       this.reconnectTimer = null;
       if (!this.reconnectEnabled) return;
       this.connect().catch((error) => {
-        console.error('[SignalingClient] Reconnect failed:', error);
+        this.logFailure('[SignalingClient] Reconnect failed:', error);
       });
     }, delay);
+  }
+
+  /** 끝없이 반복되는 재시도가 콘솔을 채우지 않게 처음 몇 번만 기록합니다. */
+  private logFailure(...details: unknown[]): void {
+    if (this.reconnectAttempts <= this.maxReconnectAttempts) console.error(...details);
+    else verboseLog('Retry failed:', ...details);
+  }
+
+  private handleOnline = (): void => {
+    if (this.roomCode === null || !this.reconnectEnabled) return;
+    // 진행 중인 시도가 실패해도 곧바로 다시 시도합니다.
+    this.reconnectAttempts = 0;
+    if (this.reconnectTimer === null) return;
+    clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.connect().catch(error => this.logFailure('[SignalingClient] Reconnect failed:', error));
+  };
+
+  private setAway(away: boolean): void {
+    if (this.away === away) return;
+    this.away = away;
+    this.awayCallbacks.forEach(callback => callback(away));
+  }
+
+  isAway(): boolean {
+    return this.away;
+  }
+
+  onAwayChange(callback: (away: boolean) => void): () => void {
+    this.awayCallbacks.push(callback);
+    return () => {
+      this.awayCallbacks = this.awayCallbacks.filter(item => item !== callback);
+    };
   }
 
   /**
@@ -286,26 +373,40 @@ export class SignalingClient {
 
     // 에러 처리
     if (message.action === 'error') {
-      console.error('[SignalingClient] Server error:', message.error);
+      this.logFailure('[SignalingClient] Server error:', message.error);
     }
   }
 
   /**
    * 룸 상태 복원 (재연결 시)
    */
-  private async restoreRoomState(): Promise<void> {
+  private async restoreRoomState(): Promise<boolean> {
     if (!this.roomCode) {
-      return;
+      return true;
     }
 
     // 룸 상태 복원 콜백 실행
+    let restored = true;
     for (const callback of this.roomRestoreCallbacks) {
       try {
         await callback();
       } catch (error) {
-        console.error('[SignalingClient] Room restore callback failed:', error);
+        restored = false;
+        this.logFailure('[SignalingClient] Room restore callback failed:', error);
       }
     }
+    return restored;
+  }
+
+  /** 끊긴 연결의 복원이 남아 있으면 끝난 뒤에 실행해, 방 등록 요청이 겹치지 않게 합니다. */
+  private restoreInTurn(): Promise<boolean> {
+    const run = () => this.restoreRoomState();
+    const next = this.restoring ? this.restoring.then(run) : run();
+    this.restoring = next;
+    void next.then(() => {
+      if (this.restoring === next) this.restoring = null;
+    });
+    return next;
   }
 
   /**
@@ -355,6 +456,7 @@ export class SignalingClient {
     }
 
     // WebSocket으로 룸 등록
+    const previousRoomCode = this.roomCode;
     this.roomCode = roomCode;
     // 계약: register의 data.hostToken으로 호스트 소유권을 증명한다 (30-app-contract.md Register Host)
     const registerMessage = {
@@ -373,7 +475,11 @@ export class SignalingClient {
     await this.sendAndAwait(registerMessage, 'registered', roomCode,
       message => message.roomCode === roomCode,
       'Registration timeout: Server did not respond within 5 seconds. Please check your connection and try again.',
-      'Registration failed');
+      'Registration failed').catch((error: unknown) => {
+        // 열지 못한 방 때문에 끝없이 재연결하지 않게 합니다.
+        if (previousRoomCode === null) this.roomCode = null;
+        throw error;
+      });
     return roomCode;
   }
 
@@ -464,7 +570,7 @@ export class SignalingClient {
 
       if (!response.ok) {
         const error = await readRoomApiError(response, 'Failed to create room');
-        console.error('[SignalingClient] Room creation failed:', response.status, error.code ?? '');
+        this.logFailure('[SignalingClient] Room creation failed:', response.status, error.code ?? '');
         if (hostToken && [401, 403, 404].includes(response.status) && error.code !== 'CSRF_VALIDATION_FAILED') {
           throw new RoomRegistrationRejectedError(error.message);
         }
@@ -723,6 +829,7 @@ export class SignalingClient {
    */
   disconnect(): void {
     this.reconnectEnabled = false;
+    globalThis.window?.removeEventListener?.('online', this.handleOnline);
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -745,6 +852,8 @@ export class SignalingClient {
     this.roomCode = null;
     this.hostToken = null;
     this.roomExpiresAt = null;
+    this.reconnectAttempts = 0;
+    this.setAway(false);
     clearHostRoom();
   }
 

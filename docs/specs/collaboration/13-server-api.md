@@ -121,13 +121,14 @@ wss://api.jace-s.com/online-sequencer/signaling?clientId=<client-uuid>
 
 | action | 내용과 클라이언트 처리 |
 |---|---|
-| `connected` | 연결 확인. 이후 register 또는 join |
+| `connected` | 연결 확인. 이후 register 또는 join. `data.heartbeatSeconds`가 양수면 [침묵 감시](14-connection-flow.md#signaling-silence) 시작 |
+| `heartbeat` | 30초마다 모든 연결에 전송. 클라이언트는 응답하지 않음. 서버는 WebSocket ping에 응답하지 않은 연결을 30~60초 안에 일반 종료처럼 제거(`participant-left` 없음, 방은 5분 유지) |
 | `registered` | 호스트 등록 완료 |
 | `joined` | 참가 완료. `data.hostId`로 호스트 식별 |
 | `signaling` | WebRTC offer/answer/ICE 전달 (`data.from`) |
 | `error` | 오류 문자열. 등록·참가 대기 중이면 실패 처리 |
 | `participant-joined` / `participant-left` | `data.participantId`, `data.participantCount` |
-| `room-closed` | 방 종료. 보관한 호스트 토큰 삭제 |
+| `room-closed` | 방 종료. 보관한 호스트 토큰 삭제. |
 | `kicked` | 세션 종료. 모든 강퇴 경로에서 오지는 않음 |
 | `allow-join-expired` | 조인 허용 만료. 모든 만료에서 온다고 보장하지 않음 |
 | `room-expiring` | `data.minutesLeft` (서버가 30·5·1분 조건을 주기적으로 검사). 클라이언트는 경고 토스트 10초 표시 |
