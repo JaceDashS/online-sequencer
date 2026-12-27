@@ -167,6 +167,13 @@
 - Test: [midi-recording-tests.ts](../../../../scripts/unit-tests/midi-recording-tests.ts) → "counts in before the song moves and reports a halt while the position is still known"
 - Test: [midi-recording.spec.ts](../../../../e2e/midi-recording.spec.ts) → "counts in with the metronome on"
 
+## Key At The End Of The Count In
+
+- Input: 출력 지연 0.3초, 메트로놈이 켜진 녹음
+- Steps: 화면이 `recording`으로 바뀌는 순간에 건반을 친다.
+- Result: 음이 녹음된다.
+- Test: [midi-recording.spec.ts](../../../../e2e/midi-recording.spec.ts) → "a key pressed as soon as the count-in ends on screen is recorded"
+
 ## Record Undo And Reopen
 
 - Input: 빈 드럼 트랙

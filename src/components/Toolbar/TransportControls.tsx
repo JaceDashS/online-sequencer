@@ -444,7 +444,8 @@ const TransportControls: React.FC = () => {
 
         runClockFrom(playbackStartTime, anchor);
         const countInSeconds = countIn ? countIn.beats * countIn.beatSeconds : 0;
-        recordingSession.begin(playbackStartTime, countInSeconds);
+        // 예비 박은 첫 박이 들릴 때 끝난다. 그 전에 '녹음 중'이라고 하면 그때 친 음이 버려진다.
+        recordingSession.begin(playbackStartTime, countIn ? readHeardDelay(anchor).seconds : 0);
         // 상대의 곡은 예비 박이 끝난 뒤에 함께 시작한다.
         if (countIn) countInTimerRef.current = setTimeout(() => sendTransport('play', playbackStartTime), countInSeconds * 1000);
       }).catch((error) => {

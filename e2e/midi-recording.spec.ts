@@ -218,6 +218,37 @@ test('counts in with the metronome on', async ({ page }) => {
   expect(take.notes).toHaveLength(1);
 });
 
+test('a key pressed as soon as the count-in ends on screen is recorded', async ({ page }) => {
+  await installFakeMidi(page);
+  // 출력 지연이 큰 장치. 첫 박은 예약한 시각보다 0.3초 뒤에 들린다.
+  await page.addInitScript(() => {
+    Object.defineProperty(AudioContext.prototype, 'outputLatency', { configurable: true, get: () => 0.3 });
+    AudioContext.prototype.getOutputTimestamp = () => ({});
+  });
+  await importQaProject(page);
+  await connect(page);
+  await trackHeader(page, 'QA Empty Track').click();
+  await page.getByTitle('Metronome').click();
+  // 화면이 '녹음 중'으로 바뀌는 순간에 칩니다. 기다렸다 치면 늦게 알아채서 드러나지 않습니다.
+  await page.evaluate(() => {
+    const button = document.querySelector('[data-recording-state]')!;
+    new MutationObserver((_, observer) => {
+      if (button.getAttribute('data-recording-state') !== 'recording') return;
+      observer.disconnect();
+      const { fakeMidi } = window as unknown as FakeWindow;
+      fakeMidi.send('kb', [0x90, 38, 100]);
+      setTimeout(() => fakeMidi.send('kb', [0x80, 38, 0]), 100);
+    }).observe(button, { attributes: true });
+  });
+  await recordButton(page).click();
+  await expectRecording(page);
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(recordButton(page)).toHaveAttribute('data-recording-state', 'idle');
+  const takes = await takeOf(page);
+  expect(takes.flatMap(take => take.notes.map(note => note.note))).toEqual([38]);
+});
+
 test('every loop pass adds to the same part', async ({ page }) => {
   await installFakeMidi(page);
   await importQaProject(page);
