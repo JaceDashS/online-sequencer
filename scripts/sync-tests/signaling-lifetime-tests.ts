@@ -1,5 +1,5 @@
 /**
- * 시그널링 수명 검증: heartbeat 침묵 감시, 방이 열려 있는 동안의 재연결.
+ * 시그널링 수명 검증: heartbeat 침묵 감시, 방이 열려 있는 동안의 재연결, 관리자의 방 삭제.
  * 시간은 node:test의 mock timers로 진행한다.
  */
 import assert from 'node:assert/strict';
@@ -8,6 +8,7 @@ import { test, mock } from 'node:test';
 import { CollaborationManager } from '../../src/core/sync/CollaborationManager';
 import { SignalingClient } from '../../src/core/sync/SignalingClient';
 import { setTransport, resetTransport, type IHttpResponse, type IWebSocket } from '../../src/transport';
+import { loadHostRoom } from '../../src/core/sync/hostTokenStore';
 
 const storage = new Map<string, string>();
 const windowEvents = new EventTarget();
@@ -245,4 +246,27 @@ test('a refused re-registration does not loop', async () => {
     mock.timers.reset();
     mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
   }
+});
+
+test('an administrator closing the room ends the session without leaving or deleting', async () => {
+  const state = server();
+  const { manager, sessions } = await host(state);
+  state.sockets[0].receive({ action: 'room-closed', roomCode: '1234', data: { status: 'closed', reason: 'admin' } });
+  assert.deepEqual(sessions, [[null, 'An administrator closed the room.']]);
+  assert.equal(manager.getRoomCode(), null);
+  assert.equal(manager.getIsHost(), false);
+  assert.equal(loadHostRoom(manager.getClientId()), null);
+  assert.deepEqual(state.sockets[0].sent.map(message => message.action), ['register']);
+  assert.deepEqual(state.requests, ['POST']);
+  await advance(600_000, 10_000);
+  assert.equal(state.sockets.length, 1);
+});
+
+test('a room-closed without a reason is left to the screen', async () => {
+  const state = server();
+  const { manager, sessions } = await host(state);
+  state.sockets[0].receive({ action: 'room-closed', roomCode: '1234', data: { status: 'closed' } });
+  assert.deepEqual(sessions, []);
+  assert.equal(manager.getRoomCode(), '1234');
+  manager.disconnect();
 });

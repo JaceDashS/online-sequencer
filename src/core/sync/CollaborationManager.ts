@@ -21,6 +21,7 @@ import { getRoomRefusal } from './joinRefusal';
 import type { P2PMessage, ConnectionState } from './types/p2p';
 
 const ROOM_UNAVAILABLE_MESSAGE = 'The room code no longer works, so new participants cannot join.';
+const ADMIN_CLOSED_MESSAGE = 'An administrator closed the room.';
 /** 종료 알림이 데이터 채널로 나갈 때까지 피어 연결을 닫지 않고 기다리는 시간 */
 const SESSION_END_FLUSH_MS = 1000;
 
@@ -139,6 +140,8 @@ export class CollaborationManager {
       });
     });
 
+    this.signalingClient.onMessage('room-closed', (message) => this.handleAdminClose(message));
+
     // 재연결 시 룸 상태 복원 콜백 등록
     this.signalingClient.onRoomRestore(async () => {
       await this.restoreRoomState();
@@ -146,6 +149,15 @@ export class CollaborationManager {
 
     // SyncManager보다 먼저 구독해 참가 요청을 받으면 명단부터 만듭니다.
     this.presence = new PresenceSession(this);
+  }
+
+  /** 관리자가 삭제한 방은 호스트와 게스트 모두 세션을 끝냅니다. 그 밖의 room-closed는 화면이 처리합니다. */
+  private handleAdminClose(message: ServerToClientMessage): void {
+    if (message.data?.reason !== 'admin' || !this.roomCode) return;
+    if (message.roomCode && message.roomCode !== this.roomCode) return;
+    this.roomCode = null; // 없는 방에는 삭제 요청을 보내지 않습니다.
+    this.disconnect();
+    this.sessionChangeCallbacks.forEach(cb => cb(null, ADMIN_CLOSED_MESSAGE));
   }
 
   /**

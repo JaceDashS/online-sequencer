@@ -128,7 +128,7 @@ wss://api.jace-s.com/online-sequencer/signaling?clientId=<client-uuid>
 | `signaling` | WebRTC offer/answer/ICE 전달 (`data.from`) |
 | `error` | 오류 문자열. 등록·참가 대기 중이면 실패 처리 |
 | `participant-joined` / `participant-left` | `data.participantId`, `data.participantCount` |
-| `room-closed` | 방 종료. 보관한 호스트 토큰 삭제. |
+| `room-closed` | 방 종료. 보관한 호스트 토큰 삭제. 관리자 삭제는 `data:{status:"closed", reason:"admin"}`이며 호스트도 받음([처리](14-connection-flow.md#administrator-room-closure)). 호스트가 닫으면 `reason` 없이 참가자만 받음 |
 | `kicked` | 세션 종료. 모든 강퇴 경로에서 오지는 않음 |
 | `allow-join-expired` | 조인 허용 만료. 모든 만료에서 온다고 보장하지 않음 |
 | `room-expiring` | `data.minutesLeft` (서버가 30·5·1분 조건을 주기적으로 검사). 클라이언트는 경고 토스트 10초 표시 |

@@ -119,7 +119,7 @@ flowchart LR
 
 ## Host Ends Room
 
-`CollaborationButtons`의 `room-closed` 처리는 `CollaborationManager.disconnect`를 호출한다.
+`CollaborationButtons`의 `room-closed` 처리는 `CollaborationManager.disconnect`를 호출한다. `reason`이 `admin`이면 화면 처리는 아무것도 하지 않고 [Administrator Room Closure](#administrator-room-closure)를 따른다.
 
 [Specification](../../specs/collaboration/14-connection-flow.md#host-ends-room) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#host-ends-room)
 
@@ -136,6 +136,18 @@ flowchart LR
 ```
 
 [Specification](../../specs/collaboration/14-connection-flow.md#host-link-recovery) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#host-link-recovery)
+
+## Administrator Room Closure
+
+- Input: `{action:"room-closed", roomCode, data:{status:"closed", reason:"admin"}}`
+- Output: 협업 세션 종료와 `onSessionChange(null, 안내 문구)`
+- Code: [SignalingClient](../../../src/core/sync/SignalingClient.ts) `handleMessage`, [CollaborationManager](../../../src/core/sync/CollaborationManager.ts) `handleAdminClose`
+
+`SignalingClient`는 보관한 토큰과 함께 자신의 룸 코드를 먼저 지워 `leave`를 보내지 않는다. `CollaborationManager`는 생성자에서 화면보다 먼저 구독하고, 룸 코드를 지운 뒤 `disconnect`해 `DELETE`를 보내지 않는다.
+
+- Scenario: 호스트가 신호를 받으면 세션을 끝내고 "An administrator closed the room."을 표시한다.
+
+[Specification](../../specs/collaboration/14-connection-flow.md#administrator-room-closure) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#administrator-room-closure) · [Architecture](../../architecture/20-data-flow.md)
 
 ## Signaling Silence
 

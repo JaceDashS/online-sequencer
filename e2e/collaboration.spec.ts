@@ -287,7 +287,7 @@ test('keeps connected guests when the lost room cannot be recreated', async ({ b
 });
 
 for (const theme of ['dark', 'light'] as const) {
-  test(`says that new people cannot join while the host has no signaling, ${theme} theme`, async ({ browser }) => {
+  test(`tells both sides that an administrator closed the room, ${theme} theme`, async ({ browser }) => {
     const options = { baseURL: appOrigin, viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' } as const;
     const hostContext = await browser.newContext(options);
     const guestContext = await browser.newContext(options);
@@ -312,6 +312,17 @@ for (const theme of ['dark', 'light'] as const) {
       signaling.restoreHostSignaling();
       await expect(away).toHaveCount(0, { timeout: joinTimeout });
       await expect(host.getByText('Participants (2/4)')).toBeVisible();
+
+      signaling.closeRoomAsAdmin();
+      for (const page of [host, guest]) {
+        await expect(page.getByText('An administrator closed the room.', { exact: true })).toBeVisible();
+        await expect(page.getByTitle('Collaboration', { exact: true })).toBeVisible();
+        await expect(trackHeader(page, 'QA Piano')).toBeVisible();
+      }
+      await expect(host.getByText('The host has ended the session')).toHaveCount(0);
+      await expect(guest.getByText('The host has ended the session')).toHaveCount(0);
+      await host.screenshot({ path: test.info().outputPath(`admin-closed-${theme}.png`) });
+      expect(signaling.leaveMessages).toBe(0);
       signaling.assertExpectedMessages();
     } finally {
       await Promise.all([guestContext.close(), hostContext.close()]);

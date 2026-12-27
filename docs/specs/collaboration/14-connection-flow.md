@@ -110,7 +110,8 @@ sequenceDiagram
 |---|---|
 | 호스트 "Stop Hosting" | WebSocket `leave`(연결이 끊긴 상태면 REST `DELETE`) → 서버가 방을 삭제하고 게스트에게 `room-closed` → P2P 종료. 보관한 hostToken 삭제. 5초 뒤 다시 호스팅 가능 |
 | 게스트 "Leave" | WebSocket `leave` → 서버가 `participant-left` 방송 → P2P 종료. 호스트와 다른 게스트는 계속 작업 |
-| 게스트가 `room-closed` 수신 | 화면 초기화, "The host has ended the session" 표시 |
+| 게스트가 `reason` 없는 `room-closed` 수신 | 화면 초기화, "The host has ended the session" 표시 |
+| 호스트·게스트가 `reason:"admin"`인 `room-closed` 수신 | [관리자의 방 삭제](#administrator-room-closure) 참고 |
 | 게스트가 `kicked` 수신 | 연결 종료, "You have been kicked from the session" 표시 (서버가 항상 보내지는 않음) |
 
 **통신 예시**
@@ -222,6 +223,16 @@ Electron에서 렌더러를 새로고침하거나 창을 닫으면 그 화면이
 게스트의 호스트 연결이 `disconnected`이면 5초 동안 자연 회복을 기다리고, 실패했거나 회복하지 않으면 위의 재시도를 시작한다. 재시도 중에는 세션을 유지하며 호스트를 "Connecting..."으로 표시하고 Leave는 모든 타이머를 취소한다. 재시도를 모두 쓰면 연결을 한 번 정리하고 "Host disconnected"를 표시하며, 이후 파일 열기와 새 참가가 가능하다. 재연결 중 편집은 대기열에 두었다가 새 채널에서 상태 요청보다 먼저 보내고, 이어서 호스트의 새 기준을 받는다. 호스트는 강퇴한 참가자의 offer를 받지 않는다.
 
 [Design](../../design/collaboration/14-connection-flow.md#host-link-recovery) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#host-link-recovery) · [Error handling](18-error-handling.md)
+
+## Administrator Room Closure
+
+관리자가 방을 삭제하면 서버는 호스트를 포함한 방의 모든 시그널링 연결에 `data.reason`이 `admin`인 `room-closed`를 보낸다. 호스트와 게스트는 동기화, 피어 연결, 시그널링, 보관한 호스트 토큰을 정리하고 "An administrator closed the room."을 표시한다. 없는 방에는 `leave`나 `DELETE`를 보내지 않는다. 화면의 프로젝트는 그대로 남는다.
+
+- Input — 게스트 한 명이 있는 방
+- Steps — 관리자가 방을 삭제한다.
+- Result — 두 화면이 대기 상태가 되고 같은 안내가 표시된다.
+
+[Design](../../design/collaboration/14-connection-flow.md#administrator-room-closure) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#administrator-room-closure)
 
 ## Signaling Silence
 

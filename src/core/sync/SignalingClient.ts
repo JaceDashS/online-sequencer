@@ -67,6 +67,8 @@ export interface ServerToClientMessage {
     participantId?: string;
     participantCount?: number;
     minutesLeft?: number;
+    /** room-closed: 'admin'이면 관리자가 방을 삭제함 */
+    reason?: string;
     /** connected: 서버가 이 간격(초)으로 heartbeat를 보냄 */
     heartbeatSeconds?: number;
     roomCreatedAt?: number;
@@ -344,6 +346,8 @@ export class SignalingClient {
       if (message.roomCode && message.roomCode === this.roomCode) {
         this.hostToken = null;
         this.roomExpiresAt = null;
+        // 관리자가 삭제한 방에는 leave를 보내지 않습니다.
+        if (message.action === 'room-closed' && message.data?.reason === 'admin') this.roomCode = null;
       }
     }
     

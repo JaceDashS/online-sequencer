@@ -77,7 +77,9 @@ const CollaborationButtons: React.FC = () => {
     }
 
     // room-closed 메시지 핸들러 등록
-    const handleRoomClosed = () => {
+    const handleRoomClosed = (message: ServerToClientMessage) => {
+      // 관리자가 닫은 방은 CollaborationManager가 끝내고 onSessionChange로 알립니다.
+      if (message.data?.reason === 'admin') return;
       // 동기화와 피어 연결까지 정리해야 파일 열기와 다시 참가하기가 가능합니다.
       collaborationManagerRef.current?.disconnect();
       setMode('idle');

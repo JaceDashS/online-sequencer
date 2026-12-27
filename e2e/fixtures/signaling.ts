@@ -16,6 +16,7 @@ export function createSignalingFixture() {
   const unexpected: string[] = [];
   let roomLost = false;
   let registrationDown = false;
+  let leaves = 0;
 
   return {
     roomCode,
@@ -30,6 +31,11 @@ export function createSignalingFixture() {
       await sockets.get(room.hostId)!.close();
     },
     restoreHostSignaling() { registrationDown = false; },
+    // An administrator deletes the room: every socket in it, the host included, is told.
+    closeRoomAsAdmin() {
+      sockets.forEach(socket => socket.send(JSON.stringify({ action: 'room-closed', roomCode, data: { status: 'closed', reason: 'admin' } })));
+    },
+    get leaveMessages() { return leaves; },
     assertExpectedMessages() { expect(unexpected).toEqual([]); },
     async install(context: BrowserContext) {
       await routeLocalRequests(context);
@@ -104,6 +110,7 @@ export function createSignalingFixture() {
               break;
             }
             case 'leave':
+              leaves += 1;
               sockets.delete(id);
               if (id === room.hostId && !roomLost) sockets.forEach(target => send(target, 'room-closed', {}));
               // The server tells the host when a participant leaves.

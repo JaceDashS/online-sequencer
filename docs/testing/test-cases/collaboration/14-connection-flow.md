@@ -211,6 +211,21 @@
 
 [Specification](../../../specs/collaboration/14-connection-flow.md#host-link-recovery) · [Design](../../../design/collaboration/14-connection-flow.md#host-link-recovery)
 
+## Administrator Room Closure
+
+- Input — 게스트 한 명이 있는 방과 `reason`이 `admin`인 `room-closed`
+- Steps — 서버가 방의 모든 연결에 신호를 보낸다.
+- Result — 호스트와 게스트의 세션이 끝나고 "An administrator closed the room."이 표시된다. 곡은 남고 `leave`와 `DELETE`를 보내지 않으며 호스트 토큰을 지운다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — an administrator closing the room ends the session without leaving or deleting · [collaboration.spec.ts](../../../../e2e/collaboration.spec.ts) — tells both sides that an administrator closed the room
+
+### Without Reason
+- Input — `reason` 없는 `room-closed`
+- Steps — 신호를 처리한다.
+- Result — 기존 화면 처리를 따른다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a room-closed without a reason is left to the screen
+
+[Specification](../../../specs/collaboration/14-connection-flow.md#administrator-room-closure) · [Design](../../../design/collaboration/14-connection-flow.md#administrator-room-closure)
+
 ## Signaling Silence
 
 - Input — `heartbeatSeconds:30`을 알리고 `onclose` 없이 조용해진 연결
@@ -261,7 +276,7 @@
 - Input — 소켓은 열리지만 방 등록이 503인 서버
 - Steps — 시간을 진행한 뒤 서버를 복구한다.
 - Result — 간격을 늘리며 재시도해 같은 방을 되찾는다. 그동안 방 패널에 안내가 보인다.
-- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a re-registration that fails for a while is retried until it succeeds · [collaboration.spec.ts](../../../../e2e/collaboration.spec.ts) — says that new people cannot join while the host has no signaling
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a re-registration that fails for a while is retried until it succeeds · [collaboration.spec.ts](../../../../e2e/collaboration.spec.ts) — tells both sides that an administrator closed the room
 
 ### Refused Registration
 - Input — 409 또는 429로 거절하는 서버와 게스트 없는 호스트
