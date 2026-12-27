@@ -89,9 +89,9 @@ const OLDER: [id: string, midi: number, times: number[]][] = [
   ['drum', 49, [0.002, 0.05, 0.5]],
 ];
 
-test('releasing a key or a preview of the older instruments does not step the level', async ({ page }) => {
-  await open(page);
-  for (const [id, midi, times] of OLDER) {
+for (const [id, midi, times] of OLDER) {
+  test(`releasing a key or a preview of ${id} does not step the level`, async ({ page }) => {
+    await open(page);
     for (const path of ['live', 'preview'] as const) {
       for (const at of times) {
         const result = await call(page, 'releaseEdge', id, midi, path, at);
@@ -105,8 +105,8 @@ test('releasing a key or a preview of the older instruments does not step the le
         expect.soft(await call(page, 'secondFade', id, midi, path, again), `${id} ${path} ${again}`).toBeLessThan(1e-6);
       }
     }
-  }
-});
+  });
+}
 
 test('struck and plucked instruments decay while a key is held, the others keep sounding', async ({ page }) => {
   await open(page);
