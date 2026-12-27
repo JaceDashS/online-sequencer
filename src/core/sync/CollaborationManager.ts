@@ -10,6 +10,8 @@ import {
 } from './SignalingClient';
 import { WebRTCManager } from './WebRTCManager';
 import { SyncManager } from './SyncManager';
+import { SoundTransfer } from './soundTransfer';
+import { publishSoundTransferStatus } from './soundTransferStatus';
 import { notifyRoomChange } from './collaborationSession';
 import { getP2PMessageIdentity } from './messageIdentity';
 import { generateUUID, getOrCreateClientId } from './utils/uuid';
@@ -30,6 +32,8 @@ export class CollaborationManager {
   private signalingClient: SignalingClient;
   private webRTCManager: WebRTCManager;
   private syncManager: SyncManager | null = null;
+  /** 방에 있는 동안만 있습니다. 피어 재연결을 넘어 남아 받던 소리를 이어 받습니다. */
+  private soundTransfer: SoundTransfer | null = null;
   private presence: PresenceSession;
   private clientId: string;
   private isHost: boolean = false;
@@ -107,7 +111,20 @@ export class CollaborationManager {
     manager.onMessage((message) => {
       if (this.webRTCManager === manager && this.roomCode !== null) this.dispatchP2PMessage(message);
     });
+    manager.onSoundChannel((peerId, channel) => {
+      if (this.webRTCManager === manager) this.soundTransfer?.setPeer(peerId, channel);
+    });
     return manager;
+  }
+
+  private startSoundTransfer(): void {
+    this.stopSoundTransfer();
+    this.soundTransfer = new SoundTransfer({ onStatus: publishSoundTransferStatus });
+  }
+
+  private stopSoundTransfer(): void {
+    this.soundTransfer?.dispose();
+    this.soundTransfer = null;
   }
 
   constructor(serverUrl?: string) {
@@ -150,6 +167,7 @@ export class CollaborationManager {
     this.kickedParticipants.clear();
 
     this.syncManager = new SyncManager(this);
+    this.startSoundTransfer();
 
     return roomCode;
   }
@@ -212,12 +230,14 @@ export class CollaborationManager {
       // Signaling registration can fail before a SyncManager is created.
       const hostInfo = await this.signalingClient.joinRoom(roomCode);
       this.syncManager = new SyncManager(this);
+      this.startSoundTransfer();
       await this.connectToHost(hostInfo.hostId);
     } catch (error) {
       this.roomCode = null;
       this.hostId = null;
       this.syncManager?.disconnect();
       this.syncManager = null;
+      this.stopSoundTransfer();
       this.webRTCManager.disconnect();
       this.signalingClient.disconnect();
       this.clearPeerTimers();
@@ -567,6 +587,7 @@ export class CollaborationManager {
     // SyncManager가 등록한 구독과 타이머를 먼저 정리합니다.
     this.syncManager?.disconnect();
     this.syncManager = null;
+    this.stopSoundTransfer();
 
     // WebRTC 연결 종료
     if (this.isHost && this.roomUnavailable) {

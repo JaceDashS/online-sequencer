@@ -6,6 +6,7 @@
  */
 
 import { encodeTransfer, FrameReceiver } from './messageFrames';
+import { canTransferSounds, SOUND_CHANNEL, type SoundChannel } from './soundTransfer';
 import { generateUUID } from './utils/uuid';
 import { showWarning } from '../../utils/toastStore';
 import { getIceServers } from './config/iceServers';
@@ -47,6 +48,9 @@ export class WebRTCManager {
   private encodedFrames = new WeakMap<P2PMessage, Map<string, string[]>>();
   private awaitingSnapshot = new Set<string>();
 
+  private soundChannels = new Map<string, RTCDataChannel>();
+  private soundChannelCallback?: (peerId: string, channel: SoundChannel | null) => void;
+
   // シグナリング
   private signalingCallback?: (message: OutboundSignalingMessage) => void;
 
@@ -64,6 +68,27 @@ export class WebRTCManager {
    */
   setSignalingCallback(callback: (message: OutboundSignalingMessage) => void): void {
     this.signalingCallback = callback;
+  }
+
+  /** 소리 채널이 생기거나 없어질 때 알립니다. */
+  onSoundChannel(callback: (peerId: string, channel: SoundChannel | null) => void): void {
+    this.soundChannelCallback = callback;
+  }
+
+  private attachSoundChannel(channel: RTCDataChannel, peerId: string): void {
+    this.soundChannels.set(peerId, channel);
+    channel.onclose = () => {
+      if (this.soundChannels.get(peerId) === channel) this.dropSoundChannel(peerId);
+    };
+    this.soundChannelCallback?.(peerId, channel as unknown as SoundChannel);
+  }
+
+  private dropSoundChannel(peerId: string): void {
+    const channel = this.soundChannels.get(peerId);
+    if (!channel) return;
+    this.soundChannels.delete(peerId);
+    this.soundChannelCallback?.(peerId, null);
+    channel.close();
   }
 
   /**
@@ -94,6 +119,10 @@ export class WebRTCManager {
     peerConnection.ondatachannel = (event) => {
       if (this.guestConnections.get(guestId) !== peerInfo) return;
       const dataChannel = event.channel;
+      if (dataChannel.label === SOUND_CHANNEL) {
+        this.attachSoundChannel(dataChannel, guestId);
+        return;
+      }
       peerInfo.dataChannel = dataChannel;
       this.setupDataChannel(dataChannel, guestId);
     };
@@ -307,6 +336,7 @@ export class WebRTCManager {
     this.clearTransfer(guestId);
     this.versions.delete(guestId);
     this.pendingMessages.delete(guestId);
+    this.dropSoundChannel(guestId);
     const peerInfo = this.guestConnections.get(guestId);
     if (peerInfo) {
       if (peerInfo.dataChannel) {
@@ -437,6 +467,7 @@ export class WebRTCManager {
     }
     this.outboundFrames.clear();
     this.awaitingSnapshot.clear();
+    for (const peerId of [...this.soundChannels.keys()]) this.dropSoundChannel(peerId);
 
     if (this.isHost) {
       // 모든 게스트 연결 종료
@@ -559,12 +590,20 @@ export class WebRTCManager {
         }
 
         this.messageCallbacks.forEach(cb => cb(message));
+        // 곡을 적용한 뒤에 엽니다. 이전 호스트는 알리지 않으므로, 그 방에서는 채널을 만들지 않습니다.
+        if (message.type === 'initial-state' && message.sounds === 1) this.openSoundChannel(peerId);
       } catch (error) {
         console.error(`[WebRTCManager] Failed to parse message from ${peerId}:`, error, {
           rawData: event.data
         });
       }
     };
+  }
+
+  private openSoundChannel(peerId: string): void {
+    const connection = this.hostConnection?.id === peerId ? this.hostConnection.connection : null;
+    if (this.isHost || !connection || this.soundChannels.has(peerId) || !canTransferSounds()) return;
+    this.attachSoundChannel(connection.createDataChannel(SOUND_CHANNEL, { ordered: true }), peerId);
   }
 
   /**

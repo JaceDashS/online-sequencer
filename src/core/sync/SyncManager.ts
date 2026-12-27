@@ -21,6 +21,7 @@ import { readTempoMap } from '../../domain/timing/tempoMap';
 import { clearTimingCache } from '../../domain/timing/timingCache';
 import type { P2PMessage, RemoteChange, InitialStateMessage, ChangeMessage } from './types/p2p';
 import { getP2PMessageIdentity } from './messageIdentity';
+import { canTransferSounds } from './soundTransfer';
 import { generateUUID } from './utils/uuid';
 import type { Effect, MidiNote, MidiPart, Project, Track } from '../../types/project';
 import { addMidiPart, removeMidiPart, updateMidiPart, findMidiPart, trimMidiPartStart } from '../../store/midiPartActions';
@@ -167,6 +168,8 @@ export class SyncManager {
       type: 'initial-state',
       from: this.clientId,
       timestamp: Date.now(),
+      // 소리 채널을 받을 수 있다고 알립니다. 이전 게스트는 이 필드를 읽지 않습니다.
+      ...(canTransferSounds() && { sounds: 1 }),
       data: {
         projectState: this.serializeProject(project),
         isInitial: true

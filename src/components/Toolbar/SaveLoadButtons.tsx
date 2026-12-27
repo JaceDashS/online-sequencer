@@ -11,6 +11,7 @@ import { openSongZip, zipSong } from '../../core/songStorage/songZip';
 import { hasUnsavedSounds, holdSounds, listSounds, markSoundsSaved, markSoundsUnsaved, missingSounds, startSoundStore } from '../../core/sounds/soundStore';
 import { audioRecorder } from '../../core/midi-input/midiSession';
 import { confirmSoundLoss } from '../../core/sounds/soundLoss';
+import { isSendingSounds } from '../../core/sync/soundTransferStatus';
 import { showSuccess } from '../../utils/toastStore';
 import { MAX_TRACKS, planMidiMerge, selectImportTracks } from '../../core/midi/importPlan';
 import ImportTracksDialog from './ImportTracksDialog';
@@ -839,7 +840,8 @@ const SaveLoadButtons: React.FC<SaveLoadButtonsProps> = ({
     startSoundStore();
     const warn = (event: BeforeUnloadEvent) => {
       // 녹음 중이거나 저장 중인 소리도 닫으면 사라집니다.
-      if (!hasUnsavedSounds() && !audioRecorder.isBusy()) return;
+      // 방의 다른 사람이 아직 받는 중인 소리도 닫으면 끊깁니다.
+      if (!hasUnsavedSounds() && !audioRecorder.isBusy() && !isSendingSounds()) return;
       event.preventDefault();
       event.returnValue = '';
     };

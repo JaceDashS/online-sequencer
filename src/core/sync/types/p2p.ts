@@ -16,6 +16,8 @@ export interface P2PMessage {
   to?: string; // 수신자 ID (없으면 브로드캐스트)
   timestamp: number;
   data?: unknown;
+  /** `initial-state`에만. 호스트가 `sounds` 데이터 채널을 받을 수 있습니다. */
+  sounds?: number;
 }
 
 /**

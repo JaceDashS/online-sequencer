@@ -149,6 +149,8 @@
 - Result: 양쪽이 같아지고 소리 정보가 함께 가며 지운 조각은 되살아나지 않는다.
 - Test: [sync-tests](../../../../scripts/sync-tests/index.ts) → "audio tracks and clip edits reach the other side in both directions", "a clip that arrives before its track waits for it, and a late update does not revive a removed clip", "the initial snapshot carries audio tracks, clips and sound information"
 
+소리 데이터의 전송 사례는 [Sound Transfer](../collaboration/40-sound-transfer.md)에 있다.
+
 ## Inaudible Split
 
 - Input: 이어지는 사인파 조각, 출력과 같거나 다른 파일 샘플레이트

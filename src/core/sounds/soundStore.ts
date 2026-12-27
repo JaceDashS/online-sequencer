@@ -9,6 +9,7 @@ import { getDocumentGeneration, getProject } from '../../store/projectState';
 import { notifyProjectChange, subscribeToProjectChanges } from '../../store/projectEvents';
 import type { Project, ProjectAudioFile } from '../../types/project';
 import { showWarning } from '../../utils/toastStore';
+import { isCollaborationSessionActive } from '../sync/collaborationSession';
 import { generateUUID } from '../sync/utils/uuid';
 import { createSoundBytes, type SoundBytes } from './soundBytes';
 
@@ -57,6 +58,13 @@ export const markSoundsUnsaved = () => saved.clear();
 export async function restoreSound(id: string, data: Blob): Promise<void> {
   await bytes().put(id, data);
   present.add(id);
+}
+
+/** 방의 다른 사람에게서 받은 데이터를 넣습니다. 저장하지 않은 소리가 됩니다. */
+export async function receiveSound(id: string, data: Blob): Promise<void> {
+  await restoreSound(id, data);
+  saved.delete(id);
+  notifyProjectChange({ type: 'sounds' });
 }
 
 export async function addSound(
@@ -111,7 +119,8 @@ subscribeToProjectChanges((event) => {
   saved.clear();
   dropUnlisted();
   const missing = missingSounds().length;
-  if (missing > 0) {
+  // 방 안에서는 빠진 소리를 받아 오며, 조각이 상태를 보입니다.
+  if (missing > 0 && !isCollaborationSessionActive()) {
     showWarning(`${missing} ${missing === 1 ? 'sound of this project is' : 'sounds of this project are'} missing.`, 10000);
   }
 });

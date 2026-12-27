@@ -46,6 +46,7 @@
 
 - REST·WebSocket은 HTTPS/WSS를 씁니다(개발에서만 ws 허용).
 - WebRTC DataChannel은 DTLS로 암호화됩니다. 시그널링 서버는 P2P 데이터를 중계하지 않습니다.
+- 소리 데이터는 같은 연결의 `sounds` DataChannel로 방의 브라우저 사이에서만 오갑니다. 받은 데이터의 검증과 한도는 [Sound Transfer](40-sound-transfer.md#limits-and-integrity)를 따릅니다.
 - TURN 서버는 계약에 없습니다. 클라이언트 ICE 설정은 `src/core/sync/config/iceServers.ts`입니다.
 
 ## 7. 서버 측 보호 (계약 기준)

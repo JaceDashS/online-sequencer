@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import styles from './CollaborationButtons.module.css';
 import type { ConnectionState } from '../../core/sync/types/p2p';
 import { openJaceLoginWindow } from '../../core/auth/jaceSession';
 import { formatRoomExpiry } from '../../core/sync/roomExpiry';
 import { buildInviteLink } from '../../core/sync/inviteLink';
 import { peerColor } from '../../core/sync/presence';
+import { getSoundTransferStatus, subscribeSoundTransfer } from '../../core/sync/soundTransferStatus';
 import CopyButton from './CopyButton';
 import NameField from './NameField';
 
@@ -89,6 +90,12 @@ const RoomPanel: React.FC<RoomPanelProps> = ({
   onAllow, onStop, onKick, onLeave,
 }) => {
   const [manualCopy, setManualCopy] = useState<string | null>(null);
+  const transfer = useSyncExternalStore(subscribeSoundTransfer, getSoundTransferStatus);
+  const receivingCount = Object.keys(transfer.receiving).length;
+  const transferLine = [
+    transfer.sending > 0 && `Sending ${transfer.sending} ${transfer.sending === 1 ? 'sound' : 'sounds'}`,
+    receivingCount > 0 && `Receiving ${receivingCount} ${receivingCount === 1 ? 'sound' : 'sounds'}`,
+  ].filter(Boolean).join(' · ');
   const expiry = isHost && !roomUnavailable ? formatRoomExpiry(expiresAt, now) : null;
   const inviteLink = buildInviteLink(roomCode);
   const allowing = allowCountdown !== null && allowCountdown > 0;
@@ -172,6 +179,7 @@ const RoomPanel: React.FC<RoomPanelProps> = ({
             )}
           </div>
         ))}
+        {transferLine && <div className={styles.roomExpiryHint} role="status" data-sound-transfer>{transferLine}</div>}
         <NameField className={styles.panelName} fallback={nameFallback} />
         <div className={styles.dropdownFooter}>
           {isHost ? (

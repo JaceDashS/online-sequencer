@@ -45,6 +45,13 @@ Pulses per quarter note (PPQN) specifies how many MIDI ticks make up one quarter
 - Related documentation: [Sound Files](specs/app/30-project-save-load-specification.md#sound-files).
 - Avoid: "sample" for this file. Samples are the recorded instrument sounds bundled with the app.
 
+## Sound Transfer
+
+- Definition: Sending the data of a sound asset between the browsers in a room on the `sounds` data channel. Whoever misses a used sound asks for it, and the host passes it on between guests.
+- Code: `SoundTransfer` in `src/core/sync/soundTransfer.ts`.
+- Related documentation: [Sound Transfer](specs/collaboration/40-sound-transfer.md).
+- Avoid: "upload" for this in user interface text, because no server receives the sound. The interface says "Sending" and "Receiving".
+
 ## Part Time Mapper
 
 - Definition: The editor's bidirectional conversion between ticks relative to a MIDI part and elapsed seconds since its absolute start.

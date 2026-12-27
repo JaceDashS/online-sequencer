@@ -1,5 +1,5 @@
 import { useHoverMenu } from '../../hooks/useHoverMenu';
-import { confirmSoundLoss } from '../../core/sounds/soundLoss';
+import { confirmSoundLoss, confirmStopSending } from '../../core/sounds/soundLoss';
 import React, { useState, useRef, useEffect } from 'react';
 import styles from './CollaborationButtons.module.css';
 import { CollaborationManager } from '../../core/sync/CollaborationManager';
@@ -356,6 +356,7 @@ const CollaborationButtons: React.FC = () => {
   };
 
   const handleStopHost = async () => {
+    if (!await confirmStopSending()) return;
     if (collaborationManagerRef.current) {
       try {
         // CollaborationManager가 호스트/게스트 구분하여 처리
@@ -376,6 +377,7 @@ const CollaborationButtons: React.FC = () => {
   };
 
   const handleLeave = async () => {
+    if (!await confirmStopSending()) return;
     if (collaborationManagerRef.current) {
       try {
         collaborationManagerRef.current.disconnect();

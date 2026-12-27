@@ -418,7 +418,7 @@ Desktop Open returns UTF-8 project text, base64 MIDI bytes or zip bytes. After r
 
 ## Collaboration
 
-방을 열거나 참여한 동안에는 호스트와 참여자 모두 프로젝트 열기(폴더, JSON, ZIP)와 MIDI로 새 프로젝트 시작을 사용할 수 없다. 기존 곡에 MIDI를 추가하거나 저장하고 내보내는 작업은 계속 가능하다. 저장 규칙은 방 밖과 같다. 방에서는 소리 파일을 보내지 않으므로 참여자에게는 빠진 소리로 표시된다.
+방을 열거나 참여한 동안에는 호스트와 참여자 모두 프로젝트 열기(폴더, JSON, ZIP)와 MIDI로 새 프로젝트 시작을 사용할 수 없다. 기존 곡에 MIDI를 추가하거나 저장하고 내보내는 작업은 계속 가능하다. 저장 규칙은 방 밖과 같다. 방에서는 소리 데이터를 [참가자에게 보내며](../collaboration/40-sound-transfer.md), 받은 소리는 저장하지 않은 소리가 되고 저장하면 곡 폴더에 쓴다.
 
 - Input — 두 사용자가 함께 편집하는 곡과 로컬 MIDI 파일
 - Steps — 참여자가 MIDI를 불러와 새 트랙에 추가한다.

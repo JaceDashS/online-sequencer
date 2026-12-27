@@ -4,3 +4,4 @@
 - [Connection Lifetime](14-connection-flow.md) — WebSocket completion and cancellation.
 - [Collaboration Scenarios](20-collaboration-scenarios.md) — Reference for this topic
 - [Room Help](30-room-help.md) — Joining help, copying, names and work places.
+- [Sound Transfer](40-sound-transfer.md) — Requests, relay, resume and bad data.

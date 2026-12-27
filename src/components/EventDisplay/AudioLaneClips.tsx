@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { isCollaborationSessionActive } from '../../core/sync/collaborationSession';
+import { getSoundTransferStatus, subscribeSoundTransfer } from '../../core/sync/soundTransferStatus';
 import { getSoundWave, subscribeWaves, type SoundWave } from '../../core/sounds/peakCache';
 import { hasSound } from '../../core/sounds/soundStore';
 import { clipStartSeconds, secondsToClipTick, splitClip } from '../../domain/audio/audioClips';
@@ -74,6 +75,7 @@ export const AudioLaneClips: React.FC<AudioLaneClipsProps> = ({
   const { grid } = useArrangementTiming();
   const preview = useSyncExternalStore(subscribeClipPreview, getClipPreview);
   const [, setRevision] = useState(0);
+  const { receiving } = useSyncExternalStore(subscribeSoundTransfer, getSoundTransferStatus);
   // 조각과 소리 목록, 도착한 소리를 다시 읽습니다.
   useEffect(() => subscribeToProjectChanges(event => {
     if (event.type === 'audioClip' || event.type === 'sounds' || event.type === 'replace') {
@@ -136,8 +138,10 @@ export const AudioLaneClips: React.FC<AudioLaneClipsProps> = ({
         const to = Math.min(clip.durationSeconds, visibleEndTime - start);
         const sound = project.audioFiles?.find(entry => entry.id === clip.soundId);
         const name = sound?.originalName ?? 'Audio';
+        const percent = receiving[clip.soundId];
         const missing = hasSound(clip.soundId) ? null
-          : isCollaborationSessionActive() ? 'Sound not received' : 'Missing sound';
+          : percent !== undefined ? `Receiving ${percent}%`
+            : isCollaborationSessionActive() ? 'Sound not received' : 'Missing sound';
         const selected = selectedClipIds.has(clip.id);
         const fadeIn = clip.fadeInSeconds * pixelsPerSecond;
         const fadeOut = clip.fadeOutSeconds * pixelsPerSecond;
@@ -148,6 +152,7 @@ export const AudioLaneClips: React.FC<AudioLaneClipsProps> = ({
             className={`${laneStyles.clip} ${styles.audioClip} ${selected ? styles.selected : ''} ${missing ? styles.missing : ''}`}
             data-clip-id={clip.id}
             data-audio-clip
+            data-receiving={percent}
             data-selected={selected || undefined}
             style={{ left: `${start * pixelsPerSecond}px`, width: `${width}px`, height: `${clipHeight}px`, top: '1px' }}
             title={`${name}\n${seconds(clip.durationSeconds)}, ${decibels(clip.gain)}\nDrag to move, drag an edge to trim, Alt+Click to split`}

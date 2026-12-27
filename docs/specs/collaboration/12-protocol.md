@@ -75,6 +75,7 @@ interface P2PMessage {
   to?: string;
   timestamp: number;
   data?: any;
+  sounds?: 1; // initial-state에만: 호스트가 sounds 채널을 받는다
 }
 
 // 초기 상태 (호스트 → 게스트)
@@ -214,7 +215,7 @@ interface PresenceRosterMessage extends P2PMessage {
 - `track-add`와 초기 상태의 오디오 트랙은 `kind: 'audio'`를 가진다. 악기 트랙의 메시지는 이전과 같다.
 - `audio-clip`은 `clipId`, `trackId`, `value: { action: 'add' | 'update' | 'remove', clip?, sound? }`를 싣는다. `clip`은 조각 전체이고 `sound`는 소리 목록 항목(메타데이터)이다.
 - 조각 변경은 파트처럼 순서대로 모두 보낸다. 트랙보다 먼저 온 조각은 트랙이 올 때까지 기다리고, 지운 조각이나 지운 트랙의 조각은 늦게 온 수정으로 되살아나지 않는다.
-- 소리 데이터는 보내지 않는다. 받는 쪽은 `Sound not received`로 보이고 조용하다.
+- 소리 데이터는 편집 메시지에 싣지 않고 별도 `sounds` 채널로 보낸다([Sound Transfer](40-sound-transfer.md)). 받기 전에는 진행률이나 `Sound not received`로 보이고 조용하다. 호스트는 `initial-state`의 `sounds: 1`로 지원을 알린다.
 
 이전 클라이언트와 섞인 방:
 
