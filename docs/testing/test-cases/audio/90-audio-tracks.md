@@ -211,6 +211,13 @@
 - Result: 빈 자리는 무음이고 겹친 프레임은 한 번만 쓰며 큰 소리는 잘라 제한한다.
 - Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "the worklet labels chunks with the context frame and limits loud samples", "the worklet starts a new chunk after a skipped block and keeps silence for a dropped input", "gaps become silence and overlapping frames are used once"
 
+## Stale Worklet Clock
+
+- Input: `currentFrame`이 몇 블록 동안 같은 값에 머물렀다가 따라잡는 워크릿
+- Steps: 이어지는 블록을 받아 모은다.
+- Result: 블록을 버리거나 무음을 끼워 넣지 않는다.
+- Test: [mic-recording-tests.ts](../../../../scripts/unit-tests/mic-recording-tests.ts) → "a stale currentFrame neither drops the block nor leaves silence in the take"
+
 ## Channels And Long Input
 
 - Input: 두 채널이 같은 입력과 다른 입력, 긴 입력

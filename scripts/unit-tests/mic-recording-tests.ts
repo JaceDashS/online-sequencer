@@ -78,6 +78,18 @@ test('the worklet starts a new chunk after a skipped block and keeps silence for
   assert.equal(chunks()[0].channels[0][200], 0);
 });
 
+test('a stale currentFrame neither drops the block nor leaves silence in the take', () => {
+  const { run, flush, chunks } = loadWorklet();
+  // 실제 블록은 128씩 늘지만 읽은 값은 잠시 멈췄다가 따라잡습니다.
+  [128, 256, 256, 256, 640].forEach(read => run(read, 0.5));
+  flush();
+  const buffer = new TakeBuffer(48000);
+  chunks().forEach(item => buffer.push(item));
+  assert.deepEqual(chunks().map(item => [item.frame, item.channels[0].length]), [[128, 640]]);
+  assert.equal(buffer.gapFrames, 0);
+  assert.equal(buffer.endFrame, 768);
+});
+
 // ---------------------------------------------------------------------------
 // 受け取ったフレーム
 // ---------------------------------------------------------------------------

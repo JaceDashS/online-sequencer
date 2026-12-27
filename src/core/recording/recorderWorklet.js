@@ -13,6 +13,8 @@ class RecorderProcessor extends AudioWorkletProcessor {
     this.buffers = [];
     this.filled = 0;
     this.start = 0;
+    /** 다음 블록의 컨텍스트 프레임 */
+    this.next = 0;
     this.closed = false;
     this.port.onmessage = ({ data }) => {
       this.post();
@@ -35,11 +37,15 @@ class RecorderProcessor extends AudioWorkletProcessor {
     const count = Math.min(2, input.length) || this.buffers.length;
     if (!count) return true;
     const frames = input[0]?.length ?? 128;
-    if (count !== this.buffers.length || this.start + this.filled !== currentFrame) {
+    // 메인 스레드가 오디오 그래프를 바꾸는 동안 Chromium의 currentFrame은 잠시 멈췄다가 따라잡습니다.
+    // 그때도 입력은 이어지는 새 소리이므로 위치는 뒤로 가지 않으며, 앞으로 건너뛴 값만 빠진 구간입니다.
+    const frame = Math.max(this.next, currentFrame);
+    this.next = frame + frames;
+    if (count !== this.buffers.length || this.start + this.filled !== frame) {
       this.post();
       this.buffers = Array.from({ length: count }, () => new Int16Array(CHUNK_FRAMES));
     }
-    if (!this.filled) this.start = currentFrame;
+    if (!this.filled) this.start = frame;
     for (let channel = 0; channel < count; channel++) {
       const source = input[channel];
       const target = this.buffers[channel];
