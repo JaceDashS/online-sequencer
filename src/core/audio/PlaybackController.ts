@@ -523,6 +523,13 @@ export class PlaybackController {
     if (!this.isPlaying || token !== this.startToken) {
       return null;
     }
+    // 오디오 조각이 있으면 기준점을 지나서 예약하는 일이 없도록 시계가 멈춘 때를 기다린다.
+    if (this.projectSnapshot?.audioClips?.length) {
+      await this.engine.waitForRenderPause();
+      if (!this.isPlaying || token !== this.startToken) {
+        return null;
+      }
+    }
     // A project replacement during decoding also changes tempo and mixer settings.
     const currentProject = this.projectSnapshot ?? project;
     this.updateTrackGates(currentProject);
@@ -617,7 +624,10 @@ export class PlaybackController {
     this.clips.reset();
     this.metronome.clearScheduledTicks();
     await this.engine.ensureRunning();
-    if (project.audioClips?.length) await this.clips.prime(project, playbackTime);
+    if (project.audioClips?.length) {
+      await this.clips.prime(project, playbackTime);
+      await this.engine.waitForRenderPause();
+    }
     if (!this.isPlaying || token !== this.startToken) {
       return null;
     }

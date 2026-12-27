@@ -286,6 +286,43 @@ await test('a loop cuts at its end and repeats without gap over many passes', as
   }
 });
 
+await test('a slice decoded late joins at its place, far enough ahead of a clock that advances in bursts', async () => {
+  const rate = 8000;
+  const fake = fakeOutput(rate, 4);
+  const output = { ...fake.output, burstSeconds: 0.09 };
+  let open!: () => void;
+  const opened = new Promise<void>(resolve => { open = resolve; });
+  const blocks = createSoundBlocks(async () => { await opened; return wavBlob(80000, 8000, level); });
+  const player = new AudioClipPlayer(() => output, blocks);
+  const project = song({ audioClips: [clip('a', { durationSeconds: 3 })] });
+  player.update({ project, anchor: { timelineTime: 0, audioTime: 0.1 }, loop: null, lookaheadSeconds: 0.75 });
+  fake.clock.now = 0.5;
+  open();
+  await blocks.settled();
+  const [first] = fake.voices;
+  assert.ok(first.from >= Math.round((0.5 + 0.09) * rate), `joined at frame ${first.from}, inside the next burst`);
+  // 곡 위치는 기준점 그대로라서, 늦은 만큼은 건너뛰고 짧게 키워 들어갑니다.
+  assertPlays(fake.mix, first.from + 24, first.from - 800 + 24, 2000);
+});
+
+await test('a clip changed during playback switches beyond the next burst', async () => {
+  const rate = 8000;
+  const fake = fakeOutput(rate, 6);
+  const output = { ...fake.output, burstSeconds: 0.09 };
+  const blocks = createSoundBlocks(async () => wavBlob(80000, 8000, level));
+  const player = new AudioClipPlayer(() => output, blocks);
+  const project = song({ audioClips: [clip('a', { durationSeconds: 5 })] });
+  const anchor = { timelineTime: 0, audioTime: 0.1 };
+  await player.prime(project, 0);
+  player.update({ project, anchor, loop: null, lookaheadSeconds: 0.75 });
+  fake.clock.now = 1;
+  const before = fake.voices.length;
+  player.update({
+    project: { ...project, audioClips: [clip('a', { durationSeconds: 5, gain: 0.5 })] }, anchor, loop: null, lookaheadSeconds: 0.75,
+  });
+  assert.ok(fake.voices[before].from >= Math.round(1.09 * rate), `switched at frame ${fake.voices[before].from}`);
+});
+
 await test('removing or changing a clip while playing releases what was scheduled', async () => {
   const project = song({ audioClips: [clip('a', { durationSeconds: 5 })] });
   const removed = { ...project, audioClips: [] };

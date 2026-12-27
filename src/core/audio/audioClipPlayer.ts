@@ -16,6 +16,9 @@ export const SWITCH_LEAD_SECONDS = 0.05;
 /** 이보다 촉박한 조각은 건너뛰고 조금 뒤부터 만듭니다. */
 const MIN_LEAD_SECONDS = 0.01;
 
+/** 이미 흐르는 시계에 예약할 때 지금보다 앞서야 하는 시간. 이보다 가까우면 늦게 울릴 수 있습니다. */
+const lateLead = (output: ClipOutput) => (output.burstSeconds ?? 0) + MIN_LEAD_SECONDS;
+
 export interface ClipVoice {
   /** `at`부터 짧게 줄여 끕니다. 아직 시작하지 않았으면 울리지 않습니다. */
   release(at: number): void;
@@ -23,6 +26,8 @@ export interface ClipVoice {
 
 export interface ClipOutput {
   readonly sampleRate: number;
+  /** 렌더 스레드가 한 번에 만드는 길이(초). `now()`는 한꺼번에 이만큼 나아갑니다. */
+  readonly burstSeconds?: number;
   now(): number;
   play(track: Track, channels: Float32Array<ArrayBuffer>[], when: number): ClipVoice | null;
 }
@@ -140,7 +145,7 @@ export class AudioClipPlayer {
   constructor(output: () => ClipOutput | null, sounds: SoundBlocks) {
     this.output = output;
     this.sounds = sounds;
-    sounds.onLoad(() => this.pump());
+    sounds.onLoad(() => this.pump(true));
   }
 
   /** 재생을 시작하기 전에 첫 부분을 읽어 둡니다. */
@@ -172,7 +177,9 @@ export class AudioClipPlayer {
     const wanted = clipSegments(schedule, sampleRate, now, this.horizon(schedule, now));
     const remaining = new Set(this.streams);
     const streams: Stream[] = [];
-    const switchFrame = Math.round(Math.max(now + SWITCH_LEAD_SECONDS, schedule.anchor.audioTime) * sampleRate);
+    const playing = now >= schedule.anchor.audioTime;
+    const late = lateLead(output);
+    const switchFrame = Math.round(Math.max(now + Math.max(SWITCH_LEAD_SECONDS, late), schedule.anchor.audioTime) * sampleRate);
     for (const segment of wanted) {
       const key = clipKey(segment.clip);
       const same = [...remaining].find(stream => stream.key === key && Math.abs(stream.origin - segment.origin) <= 1
@@ -184,7 +191,7 @@ export class AudioClipPlayer {
         continue;
       }
       // 시작 전이면 기준점에서, 재생 중에 나타난 조각이면 조금 뒤에서 들어갑니다.
-      const earliest = Math.round(Math.max(now + MIN_LEAD_SECONDS, schedule.anchor.audioTime) * sampleRate);
+      const earliest = Math.round(Math.max(now + (playing ? late : MIN_LEAD_SECONDS), schedule.anchor.audioTime) * sampleRate);
       const next = segment.from >= earliest ? segment.from : Math.max(earliest, this.streams.length ? switchFrame : 0);
       streams.push({ ...segment, key, next, entry: next > segment.origin ? next : null, voices: [] });
     }
@@ -208,19 +215,24 @@ export class AudioClipPlayer {
     stream.voices = [];
   }
 
-  private pump(): void {
+  /** @param loaded 파일을 읽고 난 뒤라 언제 불릴지 모릅니다. */
+  private pump(loaded = false): void {
     const output = this.output();
     if (!output || !this.schedule) return;
     const { sampleRate } = output;
     const now = output.now();
     const horizon = Math.round(this.horizon(this.schedule, now) * sampleRate);
     const slice = Math.round(SLICE_SECONDS * sampleRate);
+    // 시작 전의 예약은 컨트롤러가 시계가 멈춘 때에 한 번에 하므로 버퍼만큼의 여유가 필요 없습니다.
+    const exposed = loaded || now >= this.schedule.anchor.audioTime;
+    const lead = exposed ? lateLead(output) : MIN_LEAD_SECONDS / 2;
+    const rejoin = Math.max(SWITCH_LEAD_SECONDS, lateLead(output) + MIN_LEAD_SECONDS);
     for (const stream of this.streams) {
       stream.voices = stream.voices.filter(entry => entry.until > now);
       while (stream.next < Math.min(stream.to, horizon)) {
-        if (stream.next < Math.round((now + MIN_LEAD_SECONDS / 2) * sampleRate)) {
+        if (stream.next < Math.round((now + lead) * sampleRate)) {
           // 늦었으면 지나간 부분을 버립니다. 건너뛴 자리도 짧게 키워 딱 소리를 막습니다.
-          stream.next = Math.round((now + SWITCH_LEAD_SECONDS) * sampleRate);
+          stream.next = Math.round((now + rejoin) * sampleRate);
           stream.entry = stream.next;
           continue;
         }

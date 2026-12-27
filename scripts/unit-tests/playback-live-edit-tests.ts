@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { AudioClipPlayer } from '../../src/core/audio/audioClipPlayer';
+import { createSoundBlocks } from '../../src/core/audio/soundBlocks';
+import { wavBytes } from './song-wav';
 import '../../src/core/audio/playbackAudioEngine';
 import { playbackController as controller } from '../../src/core/audio/PlaybackController';
 import { addMidiPart, addNoteToMidiPart, addTrack, getProject, removeNoteFromMidiPart, removeTrack, setProject, updateBpm, updateTrack } from '../../src/store/projectStore';
@@ -258,3 +261,64 @@ assert.deepEqual(retainedTracks.at(-1), [], 'empty replacement prunes resources 
 controller.updateProjectSnapshot({ ...deletionProject, tracks: [], midiParts: [] });
 assert.deepEqual(retainedTracks.at(-1), [], 'explicit stopped snapshot also prunes resources');
 console.log('PASS track deletion and stopped project replacement release stale audio resources');
+
+// ---------------------------------------------------------------------------
+// まとまって進む時計
+// ---------------------------------------------------------------------------
+
+// 출력 버퍼가 90ms인 컨텍스트입니다. 시계는 벽시계가 90ms를 지날 때마다 한꺼번에 나아갑니다.
+let wall = 0;
+const burstClock = () => Math.floor(wall / 90) * 0.09;
+const realSetTimeout = globalThis.setTimeout;
+const starts: Array<{ kind: string; when: number; clock: number }> = [];
+/** 예약 하나마다 메인 스레드가 2ms를 쓴 뒤, 렌더 스레드가 그것을 읽습니다. */
+const register = (kind: string, when: number) => {
+  wall += 2;
+  starts.push({ kind, when, clock: burstClock() });
+};
+const audible: Project = structuredClone(project);
+audible.tracks.push({ ...audible.tracks[0], id: 'audio', kind: 'audio', instrument: 'audio' });
+audible.midiParts[0].notes = [{ note: 60, startTick: 0, durationTicks: 1920, velocity: 100 }];
+audible.audioClips = [{
+  id: 'c', trackId: 'audio', soundId: 's', startTick: 0, offsetSeconds: 0, durationSeconds: 4,
+  gain: 1, fadeInSeconds: 0, fadeOutSeconds: 0,
+}];
+const blocks = createSoundBlocks(async () => new Blob([wavBytes(8000 * 5)]));
+Object.assign(engine, {
+  context: { state: 'running', baseLatency: 0.09, get currentTime() { return burstClock(); } },
+  getCurrentTime: burstClock, waitForOutputClock: async () => {}, prefetchSamplesForEvents: async () => {},
+  getContext: () => null,
+  scheduleNote: (note: { audioStartTime: number; startTime: number; playbackTime: number }) => {
+    register('note', note.audioStartTime + Math.max(0, note.playbackTime - note.startTime));
+    return () => {};
+  },
+});
+Object.assign(controller, { clips: new AudioClipPlayer(() => ({
+  sampleRate: 8000, burstSeconds: 0.09, now: burstClock,
+  play: (_track, _channels, when) => { register('clip', when); return { release() {} }; },
+}), blocks) });
+
+async function startsOnTime(label: string, run: () => Promise<unknown>): Promise<void> {
+  // 다음 덩어리가 1ms 뒤에 오는 가장 나쁜 때에 시작합니다.
+  wall += 90 - (wall % 90) - 1;
+  starts.length = 0;
+  globalThis.setTimeout = ((fn: () => void, ms = 0) => { wall += ms; queueMicrotask(fn); return 0; }) as unknown as typeof setTimeout;
+  try {
+    await run();
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+  }
+  assert.ok(starts.some(item => item.kind === 'clip') && starts.some(item => item.kind === 'note'), `${label} schedules both`);
+  for (const item of starts) {
+    assert.ok(item.when >= item.clock - 1e-9, `${label}: ${item.kind} at ${item.when} was registered at ${item.clock}`);
+  }
+}
+
+setProject(audible, true);
+await startsOnTime('play', () => controller.start(0, audible));
+await startsOnTime('seek into the middle of a clip', () => controller.seek(1.25, audible));
+controller.pause();
+await startsOnTime('resume', () => controller.start(1.25, audible));
+controller.stop();
+console.log('PASS clips and notes start together at the anchor when the audio clock advances in bursts');
+

@@ -44,6 +44,20 @@
 - Result: 기준점에서 샘플 단위로 시작하고, 중간에서는 그 샘플부터 짧게 키워 들어간다.
 - Test: [audio-clip-tests.ts](../../../../scripts/unit-tests/audio-clip-tests.ts) → "playback is exact to the sample from the anchor and across slices", "seeking into the middle starts at that sample with a short fade"
 
+## Bursty Audio Clock
+
+- Input: 90ms씩 한꺼번에 나아가는 컨텍스트 시계, 오디오 조각과 노트가 있는 곡
+- Steps: 다음 덩어리 직전에 재생, 조각 중간으로 이동, 일시정지 후 재개를 한다.
+- Result: 조각과 노트의 예약이 모두 시작 시각 전에 닿는다.
+- Test: [playback-live-edit-tests.ts](../../../../scripts/unit-tests/playback-live-edit-tests.ts) → "clips and notes start together at the anchor when the audio clock advances in bursts"
+
+## Late Slice Joins At Its Place
+
+- Input: 시작한 뒤에야 읽힌 소리, 재생 중에 바꾼 조각, 90ms 덩어리의 시계
+- Steps: 읽기를 끝내거나 조각을 바꾼다.
+- Result: 다음 덩어리 뒤의 프레임에서, 그 시각의 곡 위치의 소리로 들어간다.
+- Test: [audio-clip-tests.ts](../../../../scripts/unit-tests/audio-clip-tests.ts) → "a slice decoded late joins at its place, far enough ahead of a clock that advances in bursts", "a clip changed during playback switches beyond the next burst"
+
 ## Loop
 
 - Input: 반복 범위를 넘는 조각

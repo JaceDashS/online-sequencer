@@ -166,6 +166,10 @@ type PreviewVoice = AudioVoice & {
   releaseSeconds: number;
 };
 
+/** 한 번에 만드는 길이가 이 이하면 시작 여유(75ms) 안에 있어 기다리지 않습니다. */
+const SMALL_BURST_SECONDS = 0.02;
+const RENDER_POLL_MS = 4;
+
 /**
  * 손을 뗀 음을 `end`까지 줄입니다. `releaseGain`은 그때까지 값이 늘 1이므로 1에서 이어 램프합니다.
  * 음량 envelope를 직접 램프하면 마지막 예약 시각부터 보간해 음량이 튑니다. 한 음에 한 번만 부릅니다.
@@ -277,6 +281,28 @@ export class AudioEngine {
     while (context.state === 'running' && (context.getOutputTimestamp().contextTime ?? 0) < OUTPUT_CLOCK_SETTLE_SECONDS
       && performance.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  }
+
+  /**
+   * 출력 버퍼가 크면 `currentTime`은 버퍼 길이만큼 한꺼번에 나아갑니다. 그 직후에는 다음번까지 시계가
+   * 멈춰 있으므로, 그때 기준점을 정해 예약하면 모두 제시간에 시작합니다. 버퍼가 작으면 기다리지 않습니다.
+   */
+  async waitForRenderPause(): Promise<void> {
+    const context = this.context;
+    const burst = context?.baseLatency ?? 0;
+    if (!context || context.state !== 'running' || burst <= SMALL_BURST_SECONDS) return;
+    const deadline = performance.now() + burst * 3000;
+    let last = context.currentTime;
+    let advanced = false;
+    let still = 0;
+    while (context.state === 'running' && performance.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, RENDER_POLL_MS));
+      if (context.currentTime !== last) {
+        last = context.currentTime;
+        advanced = true;
+        still = 0;
+      } else if (advanced && ++still >= 2) return;
     }
   }
 
@@ -964,6 +990,7 @@ export class AudioEngine {
     if (!context) return null;
     return {
       sampleRate: context.sampleRate,
+      burstSeconds: context.baseLatency || 0,
       now: () => context.currentTime,
       play: (track, channels, when) => {
         const nodes = this.getOrCreateTrackNodes(track.id, track.volume, track.pan);
