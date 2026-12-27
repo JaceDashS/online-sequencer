@@ -1,5 +1,5 @@
 /**
- * 시그널링 수명 검증: heartbeat 침묵 감시, 방이 열려 있는 동안의 재연결, 관리자의 방 삭제.
+ * 시그널링 수명 검증: heartbeat 침묵 감시, 방이 열려 있는 동안의 재연결, 관리자의 방 삭제, 방 세션의 상태와 로그.
  * 시간은 node:test의 mock timers로 진행한다.
  */
 import assert from 'node:assert/strict';
@@ -69,21 +69,34 @@ class FakeSocket implements IWebSocket {
 
 /** online이 false이면 연결이 바로 실패하는 서버 */
 function server() {
-  const state = { online: true, sockets: [] as FakeSocket[], attempts: [] as number[], requests: [] as string[], status: 200 };
+  const state = { online: true, sockets: [] as FakeSocket[], attempts: [] as number[], requests: [] as string[], status: 200,
+    /** 연결 시도와 HTTP 요청이 응답 없이 남는다. */
+    holdConnect: false, holdRequest: false,
+    authorizations: [] as Array<string | undefined> };
   const response = (): IHttpResponse => ({ ok: state.status < 400, status: state.status,
     json: async () => state.status < 400
-      ? { success: true, roomCode: '1234', hostToken: 'token', hostId: 'host', status: 'active', allowJoin: true } : {},
+      ? { success: true, roomCode: '1234', hostToken: 'secret-token', hostId: 'host', status: 'active', allowJoin: true,
+        expiresAt: 9_000_000 } : {},
     text: async () => '' });
   setTransport({
     connectWebSocket: async () => {
       state.attempts.push(Date.now());
       if (!state.online) throw new Error('offline');
+      if (state.holdConnect) return new Promise<IWebSocket>(() => {});
       const socket = new FakeSocket();
       state.sockets.push(socket);
       queueMicrotask(() => socket.open());
       return socket;
     },
-    request: async options => { state.requests.push(options.method ?? 'GET'); return response(); },
+    request: async options => {
+      state.requests.push(options.method ?? 'GET');
+      state.authorizations.push(options.headers?.Authorization);
+      if (state.holdRequest) {
+        return new Promise<IHttpResponse>((_resolve, reject) => options.signal?.addEventListener('abort',
+          () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))));
+      }
+      return response();
+    },
   });
   return state;
 }
@@ -346,4 +359,220 @@ test('a join abandoned while the room is looked up sends nothing', async () => {
   assert.equal(manager.getRoomCode(), null);
   assert.equal(GatheringPeer.all.length, 0);
   assert.deepEqual(state.sockets.flatMap(socket => socket.sent), []);
+});
+
+/** CollaborationManager 없이 방을 연 클라이언트 */
+async function registered(state: ReturnType<typeof server>) {
+  const client = await open(state);
+  await client.registerRoom('host');
+  return client;
+}
+
+test('a second connect shares the pending attempt and a connected client does nothing', async () => {
+  const state = server();
+  const client = new SignalingClient();
+  await Promise.all([client.connect(), client.connect()]);
+  await client.connect();
+  assert.equal(state.attempts.length, 1);
+  client.disconnect();
+
+  const canceled = Promise.all([client.connect(), client.connect()].map(pending => assert.rejects(pending, /canceled/)));
+  client.disconnect();
+  await canceled;
+  assert.equal(state.attempts.length, 2);
+});
+
+test('a half closed socket is dropped before the next attempt starts', async () => {
+  const state = server();
+  const client = await open(state);
+  state.sockets[0].readyState = 2;
+  const next = client.connect();
+  assert.equal(state.sockets[0].closed, true);
+  await next;
+  await advance(60_000);
+  assert.equal(state.attempts.length, 2);
+  assert.equal(client.connected, true);
+  client.disconnect();
+});
+
+test('away listeners see a connection that is already torn down', async () => {
+  const state = server();
+  const client = await registered(state);
+  const seen: boolean[][] = [];
+  client.onAwayChange(away => seen.push([away, client.connected, state.sockets[0].closed]));
+  state.sockets[0].drop();
+  assert.deepEqual(seen, [[true, false, true]]);
+  client.disconnect();
+});
+
+test('restores never overlap and the backoff resets only after the room is restored', async () => {
+  const state = server();
+  const client = await registered(state);
+  const finish: Array<() => void> = [];
+  client.onRoomRestore(() => new Promise<void>(resolve => { finish.push(resolve); }));
+  state.sockets[0].drop();
+  await advance(1000);
+  assert.equal(finish.length, 1);
+  assert.equal(client.isAway(), true);
+
+  state.sockets[1].drop();
+  await advance(1500);
+  assert.equal(state.sockets.length, 2, 'the delay keeps growing until the room is back');
+  await advance(500);
+  assert.equal(state.sockets.length, 3);
+  assert.equal(finish.length, 1, 'the second restore waits for the first');
+  finish[0]();
+  await flush();
+  assert.equal(finish.length, 2);
+  assert.equal(client.isAway(), true);
+  finish[1]();
+  await flush();
+  assert.equal(client.isAway(), false);
+  client.disconnect();
+});
+
+test('the silence watch starts once per socket and any payload counts as life', async () => {
+  const state = server();
+  const client = await open(state, 30);
+  state.sockets[0].receive(connected(1));
+  await advance(60_000);
+  assert.equal(state.sockets[0].closed, false, 'the first interval stays');
+  state.sockets[0].onmessage?.({ data: 'not json' });
+  await advance(75_000);
+  assert.equal(state.sockets[0].closed, false, 'an unreadable message still counts');
+  await advance(500);
+  assert.equal(state.sockets[0].closed, true);
+  client.disconnect();
+});
+
+test('the online event restarts the backoff while an attempt is still running', async () => {
+  const state = server();
+  const client = await registered(state);
+  state.online = false;
+  state.sockets[0].drop();
+  await advance(60_000);
+  state.online = true;
+  state.holdConnect = true;
+  await advance(2000); // 61秒目の試行が応答待ちになる。
+  const before = state.attempts.length;
+  windowEvents.dispatchEvent(new Event('online'));
+  await flush();
+  assert.equal(state.attempts.length, before);
+  await advance(9000);
+  await advance(1000);
+  assert.equal(state.attempts.length, before + 1);
+  client.disconnect();
+});
+
+test('restore, room creation and server errors stop being logged after five attempts', async () => {
+  const state = server();
+  const { manager, client } = await host(state);
+  state.status = 503;
+  state.sockets[0].drop();
+  await advance(40_000);
+  const errors = mock.method(console, 'error', () => {});
+  const requests = state.requests.length;
+  await advance(600_000);
+  assert.ok(state.requests.length > requests);
+  assert.equal(errors.mock.callCount(), 0);
+
+  client.onRoomRestore(() => new Promise<void>(() => {}));
+  await advance(31_000);
+  assert.equal(client.connected, true);
+  state.sockets.at(-1)!.receive({ action: 'error', error: 'boom' });
+  assert.equal(errors.mock.callCount(), 0);
+  manager.disconnect();
+});
+
+test('a failed register keeps a room code only when a room was already open', async () => {
+  const state = server();
+  const client = await open(state);
+  const socket = state.sockets[0];
+  const atSend: unknown[] = [];
+  let refuse = true;
+  socket.send = () => {
+    atSend.push([client.currentRoomCode, loadHostRoom('host')?.hostToken, client.getRoomExpiresAt()]);
+    queueMicrotask(() => socket.receive(refuse ? { action: 'error', error: 'No' } : { action: 'registered', roomCode: '1234' }));
+  };
+  await assert.rejects(client.registerRoom('host'), /No/);
+  assert.equal(client.currentRoomCode, null);
+  assert.deepEqual(atSend, [['1234', 'secret-token', 9_000_000]], 'stored before register is sent');
+  refuse = false;
+  await client.registerRoom('host');
+  refuse = true;
+  await assert.rejects(client.registerRoom('host'), /No/);
+  assert.equal(client.currentRoomCode, '1234');
+  client.disconnect();
+});
+
+test('a closed or expired room loses its token before the listeners run', async () => {
+  for (const [action, reason, room] of [['room-closed', undefined, '1234'], ['room-closed', 'admin', null],
+    ['room-session-expired', undefined, '1234']] as const) {
+    const state = server();
+    const client = await registered(state);
+    const seen: unknown[] = [];
+    client.onMessage(action, () => {
+      seen.push([client.currentRoomCode, client.getRoomExpiresAt(), loadHostRoom('host')]);
+      void client.allowJoin('1234');
+    });
+    state.sockets[0].receive({ action, roomCode: '1234', data: { reason } });
+    await flush();
+    assert.deepEqual(seen, [[room, null, null]]);
+    assert.equal(state.authorizations.at(-1), undefined);
+    client.disconnect();
+  }
+});
+
+test('disconnect sends leave before closing and forgets the room', async () => {
+  const state = server();
+  const client = await registered(state);
+  const socket = state.sockets[0];
+  let sentAtClose: string[] = [];
+  socket.close = () => { sentAtClose = socket.sent.map(message => message.action); };
+  client.disconnect();
+  assert.deepEqual(sentAtClose, ['register', 'leave']);
+  assert.equal(client.currentRoomCode, null);
+  assert.equal(client.getRoomExpiresAt(), null);
+  assert.equal(loadHostRoom('host'), null);
+  await client.allowJoin('1234');
+  assert.equal(state.authorizations.at(-1), undefined);
+});
+
+test('deleting another room leaves the current session alone', async () => {
+  const state = server();
+  const client = await registered(state);
+  await client.deleteRoom('9999');
+  assert.equal(client.currentRoomCode, '1234');
+  assert.equal(loadHostRoom('host')?.hostToken, 'secret-token');
+  client.disconnect();
+});
+
+test('a room creation without an answer is aborted after ten seconds', async () => {
+  const state = server();
+  const client = await open(state);
+  state.holdRequest = true;
+  let failure = '';
+  client.registerRoom('host').catch((error: Error) => { failure = error.message; });
+  await flush();
+  await advance(9500);
+  assert.equal(failure, '');
+  await advance(500);
+  assert.equal(failure, 'Server did not respond. Please check your connection and try again.');
+  client.disconnect();
+});
+
+test('verbose logs never carry the host token', async () => {
+  const lines: string[] = [];
+  mock.method(console, 'log', (...args: unknown[]) => { lines.push(args.map(String).join(' ')); });
+  process.env.LOG_VERBOSE = 'true';
+  try {
+    const state = server();
+    const client = await registered(state);
+    await client.registerRoom('host');
+    client.disconnect();
+  } finally {
+    delete process.env.LOG_VERBOSE;
+  }
+  assert.ok(lines.some(line => line.includes('[redacted]')));
+  assert.ok(lines.every(line => !line.includes('secret-token')));
 });

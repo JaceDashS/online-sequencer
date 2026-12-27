@@ -7,6 +7,30 @@
 
 [Design](../../../design/collaboration/14-connection-flow.md)
 
+### Shared Pending Connect
+- Input — 연결 중이거나 연결된 클라이언트
+- Steps — `connect`를 다시 부른다.
+- Result — 진행 중인 시도의 결과를 함께 받고 새 소켓을 만들지 않는다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a second connect shares the pending attempt and a connected client does nothing
+
+### Half Closed Socket
+- Input — 닫히는 중이고 `onclose`를 알리지 않은 소켓
+- Steps — `connect`를 부른다.
+- Result — 새 시도 전에 이전 소켓을 닫고, 이전 시도는 재연결을 예약하지 않는다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a half closed socket is dropped before the next attempt starts
+
+### Leave And Forget
+- Input — 방을 연 연결
+- Steps — `disconnect`를 부른다.
+- Result — 닫기 전에 `leave`를 보내고 룸 코드·토큰·만료 시각·보관 정보를 지운다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — disconnect sends leave before closing and forgets the room
+
+### Verbose Logs
+- Input — `LOG_VERBOSE=true`인 방 등록
+- Steps — 방을 두 번 등록하고 퇴장한다.
+- Result — 로그에 hostToken이 남지 않는다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — verbose logs never carry the host token
+
 ## Failed Join
 
 - Input — 참여를 허용한 방과 시그널링 또는 피어 연결 오류
@@ -86,6 +110,18 @@
 - Result — 서버 문구로 바로 실패하고 남은 수신 함수가 없다.
 - Test: [connection-tests.ts](../../../../scripts/sync-tests/connection-tests.ts) — register and join surface server errors instead of timing out
 
+### Failed Register
+- Input — `register`에 `error`로 답하는 서버
+- Steps — 첫 등록이 실패한 뒤, 성공한 방에서 다시 실패한다.
+- Result — 처음에는 룸 코드가 없고, 이미 연 방의 코드는 남는다. 토큰과 만료 시각은 `register` 전송 전에 보관한다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a failed register keeps a room code only when a room was already open
+
+### Creation Timeout
+- Input — 응답하지 않는 방 생성 요청
+- Steps — 10초를 진행한다.
+- Result — 요청을 중단하고 서버가 응답하지 않는다는 오류를 낸다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a room creation without an answer is aborted after ten seconds
+
 [Specification](../../../specs/collaboration/14-connection-flow.md#room-registration-errors) · [Design](../../../design/collaboration/14-connection-flow.md#room-registration-errors)
 
 ## Late Room Deletion
@@ -94,6 +130,12 @@
 - Steps — 호스팅을 끝내고 새 방을 만든 뒤 이전 삭제 응답을 전달한다.
 - Result — 새 룸 코드와 hostToken이 남는다.
 - Test: [connection-tests.ts](../../../../scripts/sync-tests/connection-tests.ts) — a late room deletion does not clear the next hosting session
+
+### Another Room
+- Input — 룸 `1234`를 연 호스트
+- Steps — 다른 룸 코드를 삭제한다.
+- Result — 현재 룸 코드와 토큰이 남는다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — deleting another room leaves the current session alone
 
 [Specification](../../../specs/collaboration/14-connection-flow.md#late-room-deletion) · [Design](../../../design/collaboration/14-connection-flow.md#late-room-deletion)
 
@@ -246,6 +288,12 @@
 - Result — 기존 화면 처리를 따른다.
 - Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a room-closed without a reason is left to the screen
 
+### Token Cleared Before Listeners
+- Input — `room-closed` 또는 `room-session-expired`
+- Steps — 수신 함수에서 상태를 읽고 조인 허용을 부른다.
+- Result — 토큰과 만료 시각이 이미 지워져 있고, 관리자 삭제면 룸 코드도 없다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a closed or expired room loses its token before the listeners run
+
 [Specification](../../../specs/collaboration/14-connection-flow.md#administrator-room-closure) · [Design](../../../design/collaboration/14-connection-flow.md#administrator-room-closure)
 
 ## Signaling Silence
@@ -272,6 +320,12 @@
 - Steps — `disconnect` 뒤 `online` 이벤트를 보내고 시간을 진행한다.
 - Result — 새 연결 시도가 없다.
 - Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — disconnect leaves no timer and no online listener behind
+
+### Watch Starts Once
+- Input — `heartbeatSeconds`를 두 번 알리고 해석할 수 없는 메시지를 보내는 서버
+- Steps — 시간을 진행한다.
+- Result — 처음 간격을 유지하고, 해석할 수 없는 메시지도 살아 있음으로 본다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — the silence watch starts once per socket and any payload counts as life
 
 [Specification](../../../specs/collaboration/14-connection-flow.md#signaling-silence) · [Design](../../../design/collaboration/14-connection-flow.md#signaling-silence)
 
@@ -305,5 +359,29 @@
 - Steps — 재연결 후 10분을 진행한다.
 - Result — 복원 요청은 한 번이며 반복하지 않는다.
 - Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a refused re-registration does not loop
+
+### Restore Order
+- Input — 끝나지 않은 방 복원 중의 연결 종료
+- Steps — 다시 연결한 뒤 복원을 차례로 끝낸다.
+- Result — 복원은 겹치지 않고, 끝나기 전에는 간격이 계속 늘며 away 상태가 유지된다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — restores never overlap and the backoff resets only after the room is restored
+
+### Away State Order
+- Input — 방을 연 연결의 종료
+- Steps — away 수신 함수에서 상태를 읽는다.
+- Result — 연결 해제와 소켓 닫기가 끝난 뒤에 알린다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — away listeners see a connection that is already torn down
+
+### Online During Attempt
+- Input — 응답을 기다리는 재연결 시도
+- Steps — `online` 이벤트를 보내고 시도를 시간 초과시킨다.
+- Result — 다음 시도는 1초 뒤에 한다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — the online event restarts the backoff while an attempt is still running
+
+### Quiet Logs
+- Input — 다섯 번 넘게 실패한 방 복원
+- Steps — 시간을 진행하고 서버 `error`를 전달한다.
+- Result — 복원·방 생성·서버 오류를 `console.error`로 남기지 않는다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — restore, room creation and server errors stop being logged after five attempts
 
 [Specification](../../../specs/collaboration/14-connection-flow.md#signaling-reconnect) · [Design](../../../design/collaboration/14-connection-flow.md#signaling-reconnect)
