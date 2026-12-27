@@ -160,7 +160,7 @@ One ordered transport message carrying a byte slice of a logical collaboration m
 
 ## Song Range
 
-- Definition: The optional start and exclusive end in song position, stored in bars, shared by looping and partial MIDI export.
+- Definition: The optional start and exclusive end in song position, stored in bars, shared by looping and partial MIDI and WAV export.
 - Code: `SongRange`, `readSongRange`, `setSongRange`, `Project.exportRangeMeasureStart`.
 - Avoid: "locator range", "export range".
 - Related documentation: [Loop Playback](specs/audio/60-loop-playback.md).
@@ -273,3 +273,10 @@ One ordered transport message carrying a byte slice of a logical collaboration m
 - Definition: The ordered list of all tempos of a song. It starts at tick 0 and has one entry per tick.
 - Code: `TimingProject.tempoMap`, `setTempoMap`, `src/domain/timing/tempoMap.ts`.
 - Related documentation: [Tempo Changes](specs/editor/65-tempo-changes.md).
+
+## Export Block
+
+- Definition: A part of a WAV export rendered on its own offline context, started early enough (warm-up) that it equals one render.
+- Code: `RenderBlock`, `planBlocks`, `exportWav`.
+- Related documentation: [WAV Export Design](design/audio/95-wav-export.md#blocks).
+- Avoid: "chunk" (a WAV file section), "slice" (a clip piece scheduled during playback).

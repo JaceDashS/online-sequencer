@@ -10,3 +10,4 @@
 - [MIDI Keyboard and Recording](70-midi-keyboard-recording.md) — Devices, live play, recording, loop and undo.
 - [Audio Settings](80-audio-settings.md) — Stored values, devices, microphone, hint and permissions.
 - [Audio Tracks](90-audio-tracks.md) — Clip model, scheduling, editing, saving and room sync.
+- [WAV Export](95-wav-export.md) — File content, seams, formats, dialog and errors.

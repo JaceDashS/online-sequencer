@@ -43,7 +43,7 @@ export interface ClipSchedule {
 }
 
 /** 조각 하나가 반복 한 회차에서 차지하는 컨텍스트 프레임 범위 */
-interface Segment {
+export interface Segment {
   clip: AudioClip;
   track: Track;
   /** 조각의 0번 프레임 */
@@ -101,6 +101,34 @@ export function clipSegments(schedule: ClipSchedule, sampleRate: number, now: nu
   }
   return segments;
 }
+
+/**
+ * 구간의 `first` 프레임부터 `count`개를 음량, 페이드, 자른 자리까지 반영해 만듭니다.
+ * `entry`는 중간에서 들어갈 때 짧게 키우기 시작한 프레임이고 `source`는 파일의 `sourceFrom`부터입니다.
+ */
+export function renderClipSlice(
+  segment: Segment, first: number, count: number, entry: number | null,
+  sampleRate: number, sourceRate: number, source: readonly Float32Array[], sourceFrom: number,
+): Float32Array<ArrayBuffer>[] {
+  const { clip, origin } = segment;
+  const fade = Math.round(CUT_FADE_SECONDS * sampleRate);
+  const envelope = clipEnvelope(clip, (segment.to - origin) / sampleRate);
+  return renderSlice(source, sourceFrom, clipSliceRequest(segment, first, count, sampleRate, sourceRate), frame => {
+    const value = envelope(frame / sampleRate);
+    const since = entry === null ? fade : frame + origin - entry;
+    return since < fade ? value * since / fade : value;
+  });
+}
+
+export const clipSliceRequest = (
+  { clip, origin }: Segment, first: number, count: number, sampleRate: number, sourceRate: number,
+) => ({
+  first: first - origin,
+  count,
+  offsetFrames: clip.offsetSeconds * sourceRate,
+  sourceRate,
+  outputRate: sampleRate,
+});
 
 export class AudioClipPlayer {
   private streams: Stream[] = [];
@@ -187,7 +215,6 @@ export class AudioClipPlayer {
     const now = output.now();
     const horizon = Math.round(this.horizon(this.schedule, now) * sampleRate);
     const slice = Math.round(SLICE_SECONDS * sampleRate);
-    const fade = Math.round(CUT_FADE_SECONDS * sampleRate);
     for (const stream of this.streams) {
       stream.voices = stream.voices.filter(entry => entry.until > now);
       while (stream.next < Math.min(stream.to, horizon)) {
@@ -199,25 +226,14 @@ export class AudioClipPlayer {
         }
         const data = this.sounds.describe(stream.clip.soundId);
         if (!data) break;
-        const { clip, origin, entry } = stream;
-        const request = {
-          first: stream.next - origin,
-          count: Math.min(slice, stream.to - stream.next),
-          offsetFrames: clip.offsetSeconds * data.format.sampleRate,
-          sourceRate: data.format.sampleRate,
-          outputRate: sampleRate,
-        };
-        const range = sourceRange(request);
-        const source = this.sounds.read(clip.soundId, range.from, range.to);
+        const count = Math.min(slice, stream.to - stream.next);
+        const sourceRate = data.format.sampleRate;
+        const range = sourceRange(clipSliceRequest(stream, stream.next, count, sampleRate, sourceRate));
+        const source = this.sounds.read(stream.clip.soundId, range.from, range.to);
         if (!source) break;
-        const envelope = clipEnvelope(clip, (stream.to - origin) / sampleRate);
-        const channels = renderSlice(source, range.from, request, frame => {
-          const value = envelope(frame / sampleRate);
-          const since = entry === null ? fade : frame + origin - entry;
-          return since < fade ? value * since / fade : value;
-        });
+        const channels = renderClipSlice(stream, stream.next, count, stream.entry, sampleRate, sourceRate, source, range.from);
         const voice = output.play(stream.track, channels, stream.next / sampleRate);
-        stream.next += request.count;
+        stream.next += count;
         if (voice) stream.voices.push({ voice, until: stream.next / sampleRate });
       }
     }

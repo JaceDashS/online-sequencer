@@ -177,6 +177,7 @@ function fadeRelease(releaseGain: GainNode, now: number, end: number): void {
 
 export class AudioEngine {
   private context: AudioContext | null = null;
+  private readonly createContext: (() => BaseAudioContext) | null;
   private masterGain: GainNode | null = null;
   private masterEffectChain: EffectChain | null = null;
   private pendingMasterEffects: Effect[] | null = null;
@@ -215,6 +216,19 @@ export class AudioEngine {
     endTime: number;
     source: AudioBufferSourceNode;
   }>>();
+
+  /**
+   * `createContext`를 주면 화면과 출력 장치 없이 그 컨텍스트에 그래프를 만듭니다(파일 렌더링).
+   * `samplesFrom`의 샘플은 다시 읽지 않고 함께 씁니다. 이렇게 만든 엔진은 `dispose`하지 않고 버립니다.
+   */
+  constructor(options: { createContext?: () => BaseAudioContext; samplesFrom?: AudioEngine } = {}) {
+    this.createContext = options.createContext ?? null;
+    const source = options.samplesFrom;
+    if (!source) return;
+    this.sampleBuffers = source.sampleBuffers;
+    this.pianoKeyMap = source.pianoKeyMap;
+    this.drumSampleMap = source.drumSampleMap;
+  }
 
   getCurrentTime(): number {
     return this.context?.currentTime ?? 0;
@@ -319,6 +333,10 @@ export class AudioEngine {
     this.activeNotesByPitchClass.clear();
   }
   
+  getPitchOffsetMaxMs(): number {
+    return this.pitchOffsetMaxMs;
+  }
+
   /**
    * 같은 음계 간섭 방지를 위한 최대 시간 오프셋 설정
    * @param maxMs - 최대 시간 오프셋 (밀리초, 0-20 범위)
@@ -389,26 +407,31 @@ export class AudioEngine {
 
     // The inner task resolves to false when the engine could not be prepared.
     const initTask = (async (): Promise<boolean> => {
-      beginAudioLoading();
+      if (!this.createContext) beginAudioLoading();
       if (typeof window === 'undefined') {
-        endAudioLoading();
+        if (!this.createContext) endAudioLoading();
         return true;
       }
 
       try {
         if (!this.context) {
-          const AudioContextClass =
-            window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-          if (!AudioContextClass) {
-            console.error('[AudioEngine] AudioContext not available');
-            return false;
+          if (this.createContext) {
+            // 그래프를 만들고 예약하는 데 쓰는 것은 BaseAudioContext의 기능뿐입니다.
+            this.context = this.createContext() as AudioContext;
+          } else {
+            const AudioContextClass =
+              window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+            if (!AudioContextClass) {
+              console.error('[AudioEngine] AudioContext not available');
+              return false;
+            }
+            const latencyHint = this.desiredLatencyHintSeconds ?? undefined;
+            this.context = new AudioContextClass(
+              latencyHint ? { latencyHint } : undefined
+            );
+            this.appliedLatencyHintSeconds = latencyHint ?? null;
+            attachOutputDevice(this.context);
           }
-          const latencyHint = this.desiredLatencyHintSeconds ?? undefined;
-          this.context = new AudioContextClass(
-            latencyHint ? { latencyHint } : undefined
-          );
-          this.appliedLatencyHintSeconds = latencyHint ?? null;
-          attachOutputDevice(this.context);
           this.masterGain = this.context.createGain();
           this.masterGain.gain.value = this.masterVolume;
           
@@ -452,7 +475,7 @@ export class AudioEngine {
           this.masterPanner.connect(this.context.destination);
         }
 
-        if (this.context.state === 'suspended') {
+        if (!this.createContext && this.context.state === 'suspended') {
           // Resume can be blocked until a user gesture; don't block loading on it.
           void this.context.resume().catch(() => {
             // Ignore resume failures; playback will retry on demand.
@@ -470,7 +493,7 @@ export class AudioEngine {
         // Samples are loaded lazily per pitch.
         return true;
       } finally {
-        endAudioLoading();
+        if (!this.createContext) endAudioLoading();
       }
     })();
 
@@ -582,6 +605,33 @@ export class AudioEngine {
     };
     this.trackNodes.set(trackId, nodes);
     return nodes;
+  }
+
+  /** 트랙 노드를 처음부터 주어진 믹서 값과 이펙터로 만듭니다. 값이 옮겨 가는 구간이 없습니다. */
+  prepareTrack(track: { id: string; volume?: number; pan?: number; effects?: Effect[] }, audible: boolean): void {
+    this.setTrackGate(track.id, audible);
+    this.getOrCreateTrackNodes(track.id, track.volume ?? 1, track.pan ?? 0);
+    this.updateTrackEffects(track.id, track.effects ?? []);
+  }
+
+  /** 마스터 출력을 끊습니다. 버릴 렌더링이 남은 구간을 빨리 지나가게 합니다. */
+  silence(): void {
+    this.masterPanner?.disconnect();
+  }
+
+  /** 이 노트들이 쓰는 샘플 가운데 읽지 못한 파일 이름 */
+  missingSamples(events: NoteEvent[]): string[] {
+    const missing = this.sampleUrlsFor(events).filter(url => !this.sampleBuffers.has(url));
+    return missing.map(url => decodeURIComponent(url.slice(url.lastIndexOf('/') + 1)));
+  }
+
+  private sampleUrlsFor(events: NoteEvent[]): string[] {
+    const urls = new Set<string>();
+    for (const event of events) {
+      const sample = this.getSampleForNote(event.note.note, resolveInstrument(event.track.instrument)?.id ?? '');
+      if (sample) urls.add(sample.sampleUrl);
+    }
+    return [...urls];
   }
 
   /** Gate after track effects, before both the master bus and the track meters. */
@@ -1252,14 +1302,7 @@ export class AudioEngine {
     if (!this.context) {
       return;
     }
-    const uniqueSamples = new Set<string>();
-    for (const event of events) {
-      const keySample = this.getSampleForNote(event.note.note, resolveInstrument(event.track.instrument)?.id ?? '');
-      if (keySample) {
-        uniqueSamples.add(keySample.sampleUrl);
-      }
-    }
-    await this.prefetchSampleUrls(Array.from(uniqueSamples));
+    await this.prefetchSampleUrls(this.sampleUrlsFor(events), 6, this.createContext !== null);
   }
 
   async prefetchSamplesForProject(project: Project): Promise<void> {

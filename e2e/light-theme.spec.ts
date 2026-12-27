@@ -187,3 +187,11 @@ test('keeps the Feedback dialog readable in the light theme', async ({ page }) =
   await expect(page.getByRole('dialog')).toBeVisible();
   await expectReadable(page);
 });
+
+test('keeps the Export WAV dialog readable in the light theme', async ({ page }) => {
+  await openInLightTheme(page);
+  await page.getByTitle('File operations', { exact: true }).hover();
+  await page.getByTitle('Export the song as a WAV audio file').click();
+  await expect(page.getByRole('dialog', { name: 'Export WAV' })).toBeVisible();
+  await expectReadable(page, 'Export WAV');
+});

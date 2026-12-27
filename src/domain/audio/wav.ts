@@ -93,8 +93,11 @@ export async function readWavFrames(
   return decodePcm(await slice.arrayBuffer(), format);
 }
 
-export function wavHeader(frames: number, sampleRate: number, channels: number): Uint8Array<ArrayBuffer> {
-  const bytes = frames * channels * 2;
+export function wavHeader(
+  frames: number, sampleRate: number, channels: number, bits: 16 | 24 = 16,
+): Uint8Array<ArrayBuffer> {
+  const width = bits / 8;
+  const bytes = frames * channels * width;
   const view = new DataView(new ArrayBuffer(44));
   const text = (at: number, value: string) => [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
   text(0, 'RIFF');
@@ -105,9 +108,9 @@ export function wavHeader(frames: number, sampleRate: number, channels: number):
   view.setUint16(20, PCM, true);
   view.setUint16(22, channels, true);
   view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * channels * 2, true);
-  view.setUint16(32, channels * 2, true);
-  view.setUint16(34, 16, true);
+  view.setUint32(28, sampleRate * channels * width, true);
+  view.setUint16(32, channels * width, true);
+  view.setUint16(34, bits, true);
   text(36, 'data');
   view.setUint32(40, bytes, true);
   return new Uint8Array(view.buffer);
@@ -125,4 +128,41 @@ export function encodePcm16(channels: readonly Float32Array[], from: number, to:
     }
   }
   return new Uint8Array(out.buffer);
+}
+
+/** 씨앗이 고정된 [0, 1) 난수입니다. 같은 곡은 같은 파일이 됩니다. */
+export function ditherNoise(seed = 1): () => number {
+  let state = seed;
+  return () => (state = (state * 48271) % 2147483647) / 2147483647;
+}
+
+/**
+ * `encodePcm16`에 TPDF 디더(±1 LSB)를 더한 것입니다. `random`은 파일 전체에 하나를 이어 씁니다.
+ */
+export function encodePcm16Dithered(
+  channels: readonly Float32Array[], from: number, to: number, random: () => number,
+): Uint8Array<ArrayBuffer> {
+  const out = new Int16Array((to - from) * channels.length);
+  let at = 0;
+  for (let frame = from; frame < to; frame++) {
+    for (const data of channels) {
+      const value = Math.round(data[frame] * 32768 + random() - random());
+      out[at++] = value > 32767 ? 32767 : value < -32768 ? -32768 : value;
+    }
+  }
+  return new Uint8Array(out.buffer);
+}
+
+export function encodePcm24(channels: readonly Float32Array[], from: number, to: number): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array((to - from) * channels.length * 3);
+  let at = 0;
+  for (let frame = from; frame < to; frame++) {
+    for (const data of channels) {
+      const value = Math.max(-8388608, Math.min(8388607, Math.round(data[frame] * 8388608)));
+      out[at++] = value & 0xff;
+      out[at++] = (value >> 8) & 0xff;
+      out[at++] = (value >> 16) & 0xff;
+    }
+  }
+  return out;
 }

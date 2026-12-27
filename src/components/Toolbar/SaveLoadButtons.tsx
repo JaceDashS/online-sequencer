@@ -20,7 +20,7 @@ import { generateUUID } from '../../core/sync/utils/uuid';
 import { isCollaborationSessionActive } from '../../core/sync/collaborationSession';
 import { showWarning } from '../../utils/toastStore';
 import { beginRecoverySave, nameRecoveryDocument } from '../../core/recovery/projectRecovery';
-import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useRef, useState, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import styles from './SaveLoadButtons.module.css';
 import { setAudioSettingsOpen } from '../../utils/audioSettingsWindow';
 import { getProject, setProject, subscribeToProjectChanges } from '../../store/projectStore';
@@ -31,6 +31,9 @@ import { useWindowWidth } from '../../hooks/useWindowWidth';
 import { useHoverMenu } from '../../hooks/useHoverMenu';
 import { BREAKPOINTS } from '../../constants/ui';
 import { useSongRange } from '../../hooks/useSongRange';
+import { downloadBlob } from '../../utils/downloadBlob';
+import { ExportWavDialog, WavExportProgress } from './ExportWavDialog';
+import { getWavExport, subscribeWavExport } from '../../core/export/wavExportRun';
 import { summarizeMidiExport } from './midiExportSummary';
 import { addTracksByUser } from '../../store/actions/userEdits';
 
@@ -61,17 +64,6 @@ type SaveMode = 'json' | 'folder' | 'zip' | 'midi';
 
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-function downloadBlob(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-}
-
 const NEW_PROJECT_ENTRIES = [
   { kind: 'empty', label: 'Empty', title: 'One empty piano track' },
   { kind: 'band', label: 'Drums + Bass + Lead', title: 'Three tracks with an empty 8 bar part each' },
@@ -97,6 +89,8 @@ const SaveLoadButtons: React.FC<SaveLoadButtonsProps> = ({
   platform,
 }) => {
   const songRange = useSongRange();
+  const [showExportWav, setShowExportWav] = useState(false);
+  const wavExporting = useSyncExternalStore(subscribeWavExport, getWavExport) !== null;
   const currentPlatform = platform || detectPlatform();
   const isWeb = currentPlatform === 'web';
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -974,6 +968,20 @@ const SaveLoadButtons: React.FC<SaveLoadButtonsProps> = ({
                 </svg>
                 <span>Save as MIDI</span>
               </button>
+              <button
+                className={styles.dropdownItem}
+                onClick={() => {
+                  closeFileMenu();
+                  setShowExportWav(true);
+                }}
+                disabled={wavExporting}
+                title={wavExporting ? 'A WAV export is running' : 'Export the song as a WAV audio file'}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M3 12H5L7 6L11 19L15 4L18 16L19 12H21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+                <span>Export WAV</span>
+              </button>
             </div>
             <div className={styles.dropdownDivider}></div>
             <div className={styles.dropdownSection}>
@@ -1190,6 +1198,8 @@ const SaveLoadButtons: React.FC<SaveLoadButtonsProps> = ({
       
       <SoundLossDialog />
       <AudioImportDialog />
+      {showExportWav && <ExportWavDialog onClose={() => setShowExportWav(false)} />}
+      <WavExportProgress />
 
       {/* Confirm Modal */}
       {showConfirmModal && (

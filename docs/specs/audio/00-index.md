@@ -10,3 +10,4 @@
 - [MIDI Keyboard and Recording](70-midi-keyboard-recording.md) — Live play and note recording from a MIDI keyboard.
 - [Audio Settings](80-audio-settings.md) — Settings window, song buffer size, local devices and the heard playhead.
 - [Audio Tracks](90-audio-tracks.md) — Audio track import, playback, editing and limits.
+- [WAV Export](95-wav-export.md) — Offline export of the song or its range to a WAV file.
