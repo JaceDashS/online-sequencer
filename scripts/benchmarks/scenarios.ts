@@ -159,7 +159,7 @@ export function runReconnect(options: RunOptions): Promise<RunResult> {
 
     await host.getByTitle('Collaboration', { exact: true }).hover();
     await host.getByTitle('Start hosting a new session', { exact: true }).click();
-    await host.getByTitle('Room participants', { exact: true }).click();
+    // 호스팅을 시작하면 참가자 창이 열려 있으므로, 참가를 허용한 뒤 닫는다.
     await host.getByTitle('Allow participants to join for 1 minute', { exact: true }).click();
     await host.getByTitle('Room participants', { exact: true }).click();
     await guest.getByTitle('Collaboration', { exact: true }).hover();
