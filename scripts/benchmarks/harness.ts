@@ -164,7 +164,7 @@ export async function loadApp(page: Page): Promise<number> {
 /** 파일 입력으로 프로젝트를 열고, 파일 선택부터 화면에 조각이 보일 때까지의 시간을 돌려준다. */
 export async function openProject(page: Page, file: string): Promise<number> {
   await page.evaluate(() => window.__bench.watch('[data-part-id="bench-part-0-0"]', 'openedAt'));
-  await page.locator('input[type=file][accept=".json"]').setInputFiles(file);
+  await page.locator('input[type=file][accept=".json,.zip"]').setInputFiles(file);
   await page.waitForFunction(() => window.__bench.marks.openedAt !== null, undefined, slow);
   return page.evaluate(() => window.__bench.marks.openedAt! - window.__bench.marks.openStartedAt!);
 }
