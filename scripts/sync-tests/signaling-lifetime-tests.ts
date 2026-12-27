@@ -20,8 +20,23 @@ Object.assign(globalThis, {
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
     removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
   },
-  RTCPeerConnection: class { close() {} },
 });
+
+/** ICE 후보 수집이 끝나지 않아 offer가 2초 제한까지 기다리는 피어 */
+class GatheringPeer {
+  static all: GatheringPeer[] = [];
+  iceGatheringState = 'gathering';
+  localDescription = null;
+  closed = false;
+  constructor() { GatheringPeer.all.push(this); }
+  createDataChannel() { return { readyState: 'connecting', close() {} }; }
+  async createOffer() { return { type: 'offer', sdp: 'offer' }; }
+  async setLocalDescription() {}
+  addEventListener() {}
+  removeEventListener() {}
+  close() { this.closed = true; }
+}
+Object.assign(globalThis, { RTCPeerConnection: GatheringPeer });
 process.env.VITE_API_URL = 'https://example.test';
 
 const flush = async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); };
@@ -41,6 +56,9 @@ class FakeSocket implements IWebSocket {
   send(data: string) {
     const request = JSON.parse(data) as { action: string; roomCode: string };
     this.sent.push(request);
+    if (request.action === 'join') {
+      queueMicrotask(() => this.receive({ action: 'joined', roomCode: request.roomCode, data: { hostId: 'host' } }));
+    }
     if (request.action === 'register') queueMicrotask(() => this.receive({ action: 'registered', roomCode: request.roomCode }));
   }
   close() { this.closed = true; }
@@ -53,7 +71,9 @@ class FakeSocket implements IWebSocket {
 function server() {
   const state = { online: true, sockets: [] as FakeSocket[], attempts: [] as number[], requests: [] as string[], status: 200 };
   const response = (): IHttpResponse => ({ ok: state.status < 400, status: state.status,
-    json: async () => state.status < 400 ? { roomCode: '1234', hostToken: 'token' } : {}, text: async () => '' });
+    json: async () => state.status < 400
+      ? { success: true, roomCode: '1234', hostToken: 'token', hostId: 'host', status: 'active', allowJoin: true } : {},
+    text: async () => '' });
   setTransport({
     connectWebSocket: async () => {
       state.attempts.push(Date.now());
@@ -76,7 +96,7 @@ test.beforeEach(() => {
   mock.method(console, 'error', () => {});
   mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
 });
-test.afterEach(() => { mock.restoreAll(); mock.timers.reset(); resetTransport(); });
+test.afterEach(() => { GatheringPeer.all = []; mock.restoreAll(); mock.timers.reset(); resetTransport(); });
 
 async function open(state: ReturnType<typeof server>, heartbeatSeconds?: number) {
   const client = new SignalingClient();
@@ -269,4 +289,61 @@ test('a room-closed without a reason is left to the screen', async () => {
   assert.deepEqual(sessions, []);
   assert.equal(manager.getRoomCode(), '1234');
   manager.disconnect();
+});
+
+/** 참가 결과를 기록하는 게스트. 참가는 ICE 수집에서 멈춘다. */
+async function joiningGuest() {
+  const state = server();
+  const manager = new CollaborationManager();
+  const notices: Array<string | undefined> = [];
+  manager.onSessionChange((_code, message) => notices.push(message));
+  const join = (code: string) => {
+    const result = { settled: '' };
+    manager.joinRoom(code).then(() => { result.settled = 'joined'; }, (error: Error) => { result.settled = error.name; });
+    return result;
+  };
+  const offers = () => state.sockets.flatMap(socket => socket.sent).filter(message => message.action === 'signaling');
+  return { state, manager, notices, join, offers };
+}
+
+test('a room closed by an administrator while the offer is gathering leaves only that notice', async () => {
+  const { state, manager, notices, join, offers } = await joiningGuest();
+  const abandoned = join('1234');
+  await flush();
+  assert.equal(GatheringPeer.all.length, 1, 'the join waits for ICE gathering');
+  state.sockets[0].receive({ action: 'room-closed', roomCode: '1234', data: { status: 'closed', reason: 'admin' } });
+  await advance(60_000);
+  assert.equal(abandoned.settled, 'JoinAbandonedError');
+  assert.deepEqual(notices, ['An administrator closed the room.']);
+  assert.equal(manager.getRoomCode(), null);
+  assert.equal(GatheringPeer.all.length, 1);
+  assert.equal(offers().length, 0);
+});
+
+test('an abandoned join does not touch the join started right after it', async () => {
+  const { manager, join, offers } = await joiningGuest();
+  const abandoned = join('1234');
+  await flush();
+  manager.disconnect();
+  await advance(1000);
+  const next = join('5678');
+  await flush();
+  await advance(2500);
+  assert.equal(abandoned.settled, 'JoinAbandonedError');
+  assert.equal(next.settled, 'joined');
+  assert.equal(manager.getRoomCode(), '5678');
+  assert.equal(GatheringPeer.all[1].closed, false);
+  assert.equal(offers().length, 1);
+  manager.disconnect();
+});
+
+test('a join abandoned while the room is looked up sends nothing', async () => {
+  const { state, manager, join } = await joiningGuest();
+  const abandoned = join('1234');
+  manager.disconnect();
+  await advance(10_000);
+  assert.equal(abandoned.settled, 'JoinAbandonedError');
+  assert.equal(manager.getRoomCode(), null);
+  assert.equal(GatheringPeer.all.length, 0);
+  assert.deepEqual(state.sockets.flatMap(socket => socket.sent), []);
 });

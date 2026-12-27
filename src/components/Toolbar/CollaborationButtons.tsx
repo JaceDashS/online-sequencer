@@ -14,7 +14,7 @@ import { roomExpiredMessage, roomExpiringMessage } from '../../core/sync/roomExp
 import { getJaceSession, subscribeJaceSession, type JaceSessionState } from '../../core/auth/jaceSession';
 import { setHostingPreview, updateHostingPreview, useUiPreview } from '../../utils/uiPreview';
 import { peerLabel } from '../../core/sync/presence';
-import { describeJoinError } from '../../core/sync/joinRefusal';
+import { describeJoinError, JoinAbandonedError } from '../../core/sync/joinRefusal';
 import { clearInviteCode, getInviteCode } from '../../core/sync/inviteLink';
 import { useDisplayName, usePresence } from '../../hooks/usePresence';
 import NameField from './NameField';
@@ -345,6 +345,8 @@ const CollaborationButtons: React.FC = () => {
       clearInviteCode();
 
     } catch (err) {
+      // 참가 중에 끝난 세션은 끝낸 쪽이 알리고 화면도 바꿨습니다.
+      if (err instanceof JoinAbandonedError) return;
       console.error('Failed to join room:', err);
       showError(describeJoinError(err), JOIN_ERROR_MS);
       setMode('joining');

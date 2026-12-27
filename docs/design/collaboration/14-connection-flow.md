@@ -36,6 +36,18 @@ flowchart LR
 
 [Specification](../../specs/collaboration/14-connection-flow.md#guest-rejoin) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#guest-rejoin)
 
+## Abandoned Join
+
+- Input: 참가를 기다리는 동안의 `disconnect`
+- Output: `JoinAbandonedError`. 화면은 이 오류를 표시하지 않는다.
+- Code: [CollaborationManager.joinRoom](../../../src/core/sync/CollaborationManager.ts), [SignalingClient.joinRoom](../../../src/core/sync/SignalingClient.ts), [JoinAbandonedError](../../../src/core/sync/joinRefusal.ts)
+
+두 객체는 `disconnect`마다 늘어나는 번호를 참가 시작 때 기억한다. 기다림이 끝날 때 번호가 다르면 결과와 오류를 버리고 정리도 하지 않는다. 정리는 `disconnect`가 이미 끝냈고 같은 객체를 새 세션이 쓰고 있을 수 있다. 끝난 세션의 offer는 보내지 않고 offer 타이머도 만들지 않는다.
+
+- Scenario: ICE 수집 중에 방이 닫히면 종료 안내 뒤에 "Host connection was replaced"가 표시되지 않는다.
+
+[Specification](../../specs/collaboration/14-connection-flow.md#abandoned-join) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#abandoned-join) · [Architecture](../../architecture/20-data-flow.md)
+
 ## Guest Connection Replacement
 
 `WebRTCManager.addGuest`는 같은 게스트의 기존 항목을 `removeGuest`로 먼저 정리한다. `removeGuest`는 이벤트 함수를 해제한 뒤 채널과 연결을 닫는다. 상태 함수와 채널 수신 함수, `await` 뒤의 처리는 현재 항목(`PeerInfo`)이 같은지 확인한다.

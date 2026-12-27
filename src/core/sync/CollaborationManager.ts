@@ -17,7 +17,7 @@ import { getP2PMessageIdentity } from './messageIdentity';
 import { generateUUID, getOrCreateClientId } from './utils/uuid';
 import { RoomApiError } from './roomApiErrors';
 import { PresenceSession } from './presence';
-import { getRoomRefusal } from './joinRefusal';
+import { getRoomRefusal, JoinAbandonedError } from './joinRefusal';
 import type { P2PMessage, ConnectionState } from './types/p2p';
 
 const ROOM_UNAVAILABLE_MESSAGE = 'The room code no longer works, so new participants cannot join.';
@@ -69,6 +69,8 @@ export class CollaborationManager {
   private disconnectGraceTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly disconnectGraceMs = 5000;
   private kickedParticipants = new Set<string>();
+  /** disconnect할 때마다 늘어, 그 전에 시작한 참가와 offer를 버립니다. */
+  private sessionEpoch = 0;
 
   private get roomCode(): string | null {
     return this.currentRoomCode;
@@ -227,8 +229,15 @@ export class CollaborationManager {
     }
 
 
+    // 기다리는 동안 세션이 끝났으면 이후의 결과와 오류를 모두 버립니다. 정리는 disconnect가 끝냈고,
+    // 여기서 다시 정리하면 그 뒤에 시작한 세션이 끊깁니다.
+    const epoch = this.sessionEpoch;
+    const ensureCurrent = () => {
+      if (epoch !== this.sessionEpoch) throw new JoinAbandonedError();
+    };
+
     // 룸 정보 조회
-    const roomInfo = await this.signalingClient.getRoom(roomCode);
+    const roomInfo = await this.signalingClient.getRoom(roomCode).finally(ensureCurrent);
     const refusal = getRoomRefusal(roomInfo);
     if (refusal) throw new Error(refusal);
 
@@ -241,10 +250,13 @@ export class CollaborationManager {
       this.webRTCManager = this.createWebRTCManager(false);
       // Signaling registration can fail before a SyncManager is created.
       const hostInfo = await this.signalingClient.joinRoom(roomCode);
+      ensureCurrent();
       this.syncManager = new SyncManager(this);
       this.startSoundTransfer();
       await this.connectToHost(hostInfo.hostId);
+      ensureCurrent();
     } catch (error) {
+      ensureCurrent();
       this.roomCode = null;
       this.hostId = null;
       this.syncManager?.disconnect();
@@ -267,7 +279,10 @@ export class CollaborationManager {
     this.clearPeerTimers();
 
     // Offer 생성
+    const epoch = this.sessionEpoch;
     const offer = await this.webRTCManager.connectToHost(hostId);
+    // 끝난 세션의 offer는 보내지 않고 타이머도 남기지 않습니다.
+    if (epoch !== this.sessionEpoch) return;
 
     // 전송이 실패해도 재연결이 이어지도록 함수를 먼저 등록합니다.
     // Request initial state when DataChannel opens
@@ -591,6 +606,7 @@ export class CollaborationManager {
    * 연결 종료
    */
   disconnect(): void {
+    this.sessionEpoch += 1;
 
     if (this.isHost && this.roomCode) {
       // 호스트: 연결이 살아있으면 leave로 삭제가 처리되므로 REST 삭제는 생략

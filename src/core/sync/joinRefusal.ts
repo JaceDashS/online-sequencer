@@ -38,6 +38,14 @@ export class JoinRejectedError extends Error {
   }
 }
 
+/** 참가하는 동안 세션이 끝난 경우. 끝낸 쪽이 이미 알렸으므로 따로 알리지 않습니다. */
+export class JoinAbandonedError extends Error {
+  constructor() {
+    super('The join was abandoned');
+    this.name = 'JoinAbandonedError';
+  }
+}
+
 export function describeJoinError(error: unknown): string {
   if (error instanceof RoomApiError) return (error.code && BY_CODE[error.code]) || error.message;
   if (error instanceof JoinRejectedError) {

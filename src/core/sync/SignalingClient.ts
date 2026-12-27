@@ -9,7 +9,7 @@ import type { ITransport, IWebSocket } from '../../transport';
 import { buildApiUrl, buildWebSocketUrl } from '../../utils/apiConfig';
 import { refreshJaceSession, withJaceAuth } from '../auth/jaceSession';
 import { readRoomApiError, RoomApiError } from './roomApiErrors';
-import { JoinRejectedError } from './joinRefusal';
+import { JoinAbandonedError, JoinRejectedError } from './joinRefusal';
 import { clearHostRoom, clearHostRoomIfMatches, loadHostRoom, saveHostRoom } from './hostTokenStore';
 
 /**
@@ -148,6 +148,8 @@ export class SignalingClient {
   private connectingPromise: Promise<void> | null = null;
   private cancelConnection: (() => void) | null = null;
   private reconnectEnabled = true;
+  /** disconnect할 때마다 늘어, 그 전에 시작한 참가를 가려냅니다. */
+  private sessionEpoch = 0;
   /** 방은 열려 있는데 시그널링이 없는 상태 */
   private away = false;
   private awayCallbacks: Array<(away: boolean) => void> = [];
@@ -665,6 +667,7 @@ export class SignalingClient {
    */
   async joinRoom(roomCode: string): Promise<HostInfo> {
     const OPEN = 1; // WebSocket.OPEN 상수
+    const epoch = this.sessionEpoch;
     // WebSocket 연결 확인
     if (!this.isConnected || !this.ws || this.ws.readyState !== OPEN) {
       await this.connect();
@@ -672,6 +675,8 @@ export class SignalingClient {
 
     // 룸 정보 확인
     const roomInfo = await this.getRoom(roomCode);
+    // 기다리는 동안 연결을 끊었으면 룸 코드를 남기거나 join을 보내지 않습니다.
+    if (epoch !== this.sessionEpoch) throw new JoinAbandonedError();
     
     if (!roomInfo.success) {
       throw new Error(roomInfo.error || 'Room not found');
@@ -832,6 +837,7 @@ export class SignalingClient {
    * 연결 종료
    */
   disconnect(): void {
+    this.sessionEpoch += 1;
     this.reconnectEnabled = false;
     globalThis.window?.removeEventListener?.('online', this.handleOnline);
     if (this.reconnectTimer !== null) {

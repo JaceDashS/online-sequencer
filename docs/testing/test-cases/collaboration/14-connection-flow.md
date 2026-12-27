@@ -23,6 +23,28 @@
 
 [Specification](../../../specs/collaboration/14-connection-flow.md#guest-rejoin) · [Design](../../../design/collaboration/14-connection-flow.md#guest-rejoin)
 
+## Abandoned Join
+
+### Room Closed While Gathering
+- Input — ICE 후보 수집에서 멈춘 참가
+- Steps — 관리자의 `room-closed`를 전달하고 시간을 진행한다.
+- Result — 종료 안내 하나만 있고 offer와 방 코드가 남지 않는다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a room closed by an administrator while the offer is gathering leaves only that notice
+
+### New Join Right After
+- Input — 같은 상태의 참가
+- Steps — 퇴장한 뒤 바로 다른 방에 참가한다.
+- Result — 이전 참가는 조용히 끝나고 새 연결은 유지되며 offer는 하나다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — an abandoned join does not touch the join started right after it
+
+### Left During Room Lookup
+- Input — 방 조회를 기다리는 참가
+- Steps — 연결을 끊는다.
+- Result — `join`을 보내지 않고 방 코드가 남지 않는다.
+- Test: [signaling-lifetime-tests.ts](../../../../scripts/sync-tests/signaling-lifetime-tests.ts) — a join abandoned while the room is looked up sends nothing
+
+[Specification](../../../specs/collaboration/14-connection-flow.md#abandoned-join) · [Design](../../../design/collaboration/14-connection-flow.md#abandoned-join)
+
 ## Peer Reconnection
 
 - Input — 전송 대기 중인 편집과 기존 데이터 채널

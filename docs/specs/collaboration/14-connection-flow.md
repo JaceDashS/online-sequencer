@@ -135,6 +135,16 @@ sequenceDiagram
 
 [Design](../../design/collaboration/14-connection-flow.md#guest-rejoin) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#guest-rejoin)
 
+## Abandoned Join
+
+참가하는 동안 세션이 끝나면(관리자 삭제, 호스트 종료, 강퇴, 방 만료, 퇴장) 그 종료 안내만 표시하고 화면은 대기 상태를 유지한다. 버린 참가는 아무것도 남기지 않고 그 뒤에 시작한 세션을 끊지 않는다. 참가 자체의 실패는 이유를 표시하고 참가 입력에 머문다.
+
+- Input — offer의 ICE 후보를 모으는 게스트
+- Steps — 관리자가 방을 삭제한다.
+- Result — "An administrator closed the room."만 표시된다.
+
+[Design](../../design/collaboration/14-connection-flow.md#abandoned-join) · [Tests](../../testing/test-cases/collaboration/14-connection-flow.md#abandoned-join)
+
 ## Guest Connection Replacement
 
 같은 게스트가 새 offer를 보내면 호스트는 이전 피어 연결을 닫고 새 연결로 바꾼다. 이전 연결에서 늦게 발생한 실패·종료는 새 연결에 영향을 주지 않는다.
