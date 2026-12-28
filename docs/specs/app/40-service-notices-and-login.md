@@ -98,36 +98,49 @@ Online Sequencer는 jace-s에 정식 앱 ID **4**로 등록되어 있습니다. 
 
 단위 테스트: `scripts/unit-tests/service-notice-tests.ts` (`npm run test:unit`에 포함)
 
-## 5. 어드민 UI 미리보기
+## 5. Preview Links
 
-어드민이 서버 상태와 관계없이 새 UI를 강제로 띄워 확인하는 패널입니다. 구현: `src/components/Inspector/AdminPreviewPanel.tsx`, `src/utils/uiPreview.ts`
+메인 사이트의 관리 화면이 `https://online-sequencer.jace-s.com/?preview=<id>`를 열어, 서버 상태와 관계없이 UI를 띄워 확인합니다.
+
+- [Design](../../design/app/40-service-notices-and-login.md)
+- [Test Cases](../../testing/test-cases/app/40-service-notices-and-login.md)
 
 | 항목 | 내용 |
 |---|---|
-| 표시 조건 | `GET {API}/auth/session` 200 응답의 `isAdmin === true` (jace-s 메인 사이트 `services/web/src/utils/authClient.ts`와 같은 기준)이고, 아래 영역별 `adminAccess` 권한이 하나 이상 있을 때 |
-| 영역별 권한 | 공지 토스트: `notices` read 이상 / 계정 버튼: `users` read 이상 / 호스팅 드롭다운·방 에러: `rooms` read 이상. 표는 `src/utils/adminPreviewPermissions.ts` 한 곳에서 관리. 수준 비교는 jace-s `meetsAdminLevel`과 같음(none < read < write) |
-| 사실상 사용 가능 주소 | 로그인이 되는 `online-sequencer.jace-s.com`만. localhost·vercel.app·Electron에서는 세션 확인을 하지 않으므로 보이지 않음 |
-| 위치 | 인스펙터 아래(DEV 패널 다음). 인스펙터를 숨기면 함께 숨겨짐 |
-| 성격 | 화면 표시 전용. 서버 요청을 보내지 않고 실제 방·세션·공지 상태를 바꾸지 않음. 새로고침하면 사라짐. `isAdmin`은 권한 판정이 아님 |
+| 알려진 ID | 그 묶음의 권한을 서버에 확인(`requestAdminApproval`)한 뒤 보여 줌 |
+| 로그아웃 상태 | 로그인해야 한다고 알리고 요청을 기억함. 권한이 있는 계정으로 로그인하면 보여 줌 |
+| 권한 없음 | `Your account does not have permission for this action.` |
+| 주소 | 시작하자마자 `preview`만 `history.replaceState`로 지움. 다른 파라미터와 해시는 유지. 새로고침하면 미리보기가 끝남 |
+| 알 수 없는 ID | 무시 |
+| 성격 | 화면 표시 전용. 권한 확인 말고는 서버에 보내지 않고 실제 방·세션·곡 상태를 바꾸지 않음 |
 
-| 대상 | 미리보기 |
-|---|---|
-| 공지 토스트 | 연결됨 공지(8초 후 닫힘), 연결 불가 공지 2개(HTML 태그 제목 포함, 유지), 장애 문구 |
-| 계정 버튼 | 끔 / `Log in` / 확인 중 / 로그인(`Preview User`) |
-| 호스팅 드롭다운 | 가상 방 `0000`: 비로그인 1시간+로그인 안내, 로그인 6시간, 만료 2분 전, 만료됨. 실제 호스팅·참가 중이 아닐 때만 표시. Allow·Kick·Stop은 미리보기 상태만 바꿈 |
-| 방 API 에러 토스트 | `ACTIVE_ROOM_LIMIT`, `RATE_LIMITED`, `CSRF_VALIDATION_FAILED`, `NO_AVAILABLE_ROOM_CODES`, `ROOM_NOT_FOUND`, `KICKED`, `UNAUTHORIZED` |
+ID와 권한은 메인 사이트와의 약속입니다. 권한은 jace-s 관리 메뉴의 read 이상이며 표는 `src/utils/adminPreviewPermissions.ts`에 있습니다.
+
+| 권한 | ID | 보이는 것 |
+|---|---|---|
+| `notices` | `notice-online` | 연결됨 공지(8초 후 닫힘) |
+| `notices` | `notice-offline` | 연결 불가 공지 2개(HTML 태그 제목 포함, 유지) |
+| `notices` | `notice-outage` | 장애 문구 |
+| `users` | `account-signed-out`, `account-checking`, `account-signed-in` | 계정 버튼의 `Log in`, 확인 중, 로그인(`Preview User`) |
+| `rooms` | `room-guest`, `room-member` | 가상 방 `0000`: 비로그인 1시간과 로그인 안내, 로그인 6시간 |
+| `rooms` | `room-expiring`, `room-expired` | 가상 방의 만료 2분 전, 만료됨 |
+| `rooms` | `toast-expiring-host`, `toast-expiring-guest`, `toast-expired` | 방 만료 경고 두 가지와 만료 |
+| `rooms` | `error-active-room-limit`, `error-rate-limited`, `error-csrf-validation-failed`, `error-no-available-room-codes`, `error-room-not-found`, `error-kicked`, `error-unauthorized` | 방 API 에러 토스트 |
+
+가상 방은 실제로 호스팅·참가 중이 아닐 때만 툴바에 나타나며, 참가자 목록은 방 번호를 눌러 엽니다. Allow·Kick·Stop은 미리보기 상태만 바꿉니다.
 
 세션 응답의 `csrfToken`은 계약상 `null`일 수 있습니다. 이때는 로그인 상태로 표시하되, 변경 요청에는 쿠키·CSRF를 붙이지 않습니다(비로그인 요청).
 
-## 6. 개발자 패널 권한과 서버 승인
+## 6. Developer Settings Permission
+
+[설정 창의 Administrator 항목](../audio/80-audio-settings.md#administrator)의 표시와 동작 조건입니다.
 
 | 항목 | 내용 |
 |---|---|
-| 표시 (운영) | 세션 `adminAccess.monitor`가 read 이상이면 숨김 없이 표시. 테마 버튼 10번 클릭은 운영에서 패널을 열지 않음. 권한 값: `src/utils/adminPreviewPermissions.ts`의 `DEVELOPER_PANEL_PERMISSION` |
-| 표시 (로컬 개발 서버) | `npm run dev`에서는 기존처럼 테마 버튼 10번 클릭으로 표시 |
-| 동작 전 승인 | 개발자 패널과 어드민 미리보기의 모든 동작은 적용 직전에 `GET {API}/auth/session`을 다시 불러 권한을 확인(`requestAdminApproval`). 통과해야 적용하고, 거절되면 오류 토스트를 띄우고 입력값을 되돌림 |
+| 표시 (운영) | 세션 `adminAccess.monitor`가 read 이상. 권한 값: `src/utils/adminPreviewPermissions.ts`의 `DEVELOPER_PANEL_PERMISSION` |
+| 표시 (로컬 개발 서버) | 로그인을 쓸 수 없는 로컬 개발 서버에서는 로그인 없이 표시 |
+| 동작 전 승인 | 모든 변경은 적용 직전에 `GET {API}/auth/session`을 다시 불러 권한을 확인(`requestAdminApproval`). 거절되면 오류 토스트를 띄우고 적용하지 않음 |
 | 거절 사유 | 로그인 안 됨 / 권한 없음 / 서버 확인 실패 |
-| 권한 회수 | 다음 동작의 재확인에서 즉시 반영되어 패널이 사라짐 |
+| 권한 회수 | 다음 동작의 재확인에서 즉시 반영되어 항목이 사라짐 |
 | 로컬 개발 예외 | 로컬 개발 서버이면서 로그인을 쓸 수 없는 주소(localhost 등)에서는 서버 확인 없이 승인 |
-| 한계 | 패널 동작은 브라우저 내부 설정이라 클라이언트를 조작하면 우회할 수 있음. 서버가 강제하는 권한 판정이 아님 |
-
+| 한계 | 브라우저 내부 설정이라 클라이언트를 조작하면 우회할 수 있음. 서버가 강제하는 권한 판정이 아님 |

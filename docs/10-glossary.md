@@ -235,19 +235,32 @@ One ordered transport message carrying a byte slice of a logical collaboration m
 - Definition: The latency preference given to the audio context, chosen in samples and stored in the song. It is not the render block size.
 - Code: `ProjectSettings.audioBufferSize`, `getLatencyHintSeconds`.
 - Avoid: "BUF".
-- Related documentation: [Audio Settings](specs/audio/80-audio-settings.md).
+- Related documentation: [Settings](specs/audio/80-audio-settings.md).
+
+## Schedule Ahead Time
+
+- Definition: How far ahead of the audio clock the scheduler hands notes to the audio engine. It is stored in the song and can grow automatically while the page is open.
+- Code: `ProjectSettings.scheduleAheadSeconds`, `PlaybackController.setScheduleLookaheadSeconds`.
+- Avoid: "latency".
+- Related documentation: [Settings](design/audio/80-audio-settings.md#smallest-schedule-ahead-time).
+
+## Preview Link
+
+- Definition: An address with `?preview=<id>` that shows a UI state without server state, after a permission check.
+- Code: `capturePreviewLink`, `openPreview`.
+- Related documentation: [Preview Links](specs/app/40-service-notices-and-login.md#5-preview-links).
 
 ## Heard Position
 
 - Definition: The song position that is coming out of the speakers now. The playhead shows it, later than the scheduled position by the output delay.
 - Code: `getAnchorHeardDelaySeconds`.
-- Related documentation: [Audio Settings](design/audio/80-audio-settings.md).
+- Related documentation: [Settings](design/audio/80-audio-settings.md).
 
 ## Recording Offset
 
 - Definition: The time by which a sound recording is moved to line up with what the player heard, made of an automatic value and a manual correction.
 - Code: `getRecordingOffsetSeconds`.
-- Related documentation: [Audio Settings](specs/audio/80-audio-settings.md).
+- Related documentation: [Settings](specs/audio/80-audio-settings.md).
 
 ## Presence
 

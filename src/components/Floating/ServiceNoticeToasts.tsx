@@ -8,7 +8,7 @@ import {
   type ServiceNoticeToast,
   type ServiceStatusSnapshot,
 } from '../../core/notices/serviceNotices';
-import { subscribeNoticePreview } from '../../utils/uiPreview';
+import { hasNoticePreview, subscribeNoticePreview } from '../../utils/uiPreview';
 import { getTopToastSlot } from '../../utils/topToastHost';
 import styles from './ServiceNoticeToasts.module.css';
 
@@ -84,7 +84,8 @@ const ServiceNoticeToasts: React.FC = () => {
 
     loadOnce()
       .then((snapshot) => {
-        if (cancelled || !snapshot) return;
+        // 늦게 온 실제 결과가 미리보기를 덮지 않게 한다.
+        if (cancelled || !snapshot || hasNoticePreview()) return;
         showToasts(resolveServiceNoticeToasts(snapshot));
       })
       .catch(() => {

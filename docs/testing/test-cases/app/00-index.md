@@ -3,6 +3,7 @@
 - [Navigation](10-navigation.md) — Product navigation and About removal
 - [MIDI Track Bounds](20-midi-standard-compliance.md) — Dense notes, control changes, empty tracks and conductor timing.
 - [Project Replacement](30-project-save-load-specification.md) — Rejected loads and valid migrations.
+- [Preview Links](40-service-notices-and-login.md) — Address handling, agreed IDs and permissions.
 - [Desktop HTTP](50-desktop-http.md) — Cancellation, broken responses and sender isolation.
 - [Color Theme](60-color-theme.md) — Light theme contrast and persistence scenarios
 - [Project Recovery](70-project-recovery.md) — Atomic copies, offers, tabs, saves and storage failures.
