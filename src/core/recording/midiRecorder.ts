@@ -5,7 +5,7 @@ import { NoteTake, type TakePosition, type TakeResult } from './noteTake';
 import { commitTake } from './commitTake';
 import type { RecordingSource } from './recordingSession';
 import type { MidiInputMessage } from '../midi-input/midiMessages';
-import type { LoopPosition, LoopSpan } from '../audio/playbackTimeline';
+import { getHeardAudioTimeByTimestamp, type LoopPosition, type LoopSpan, type OutputClock } from '../audio/playbackTimeline';
 import type { MidiNote, MidiPart } from '../../types/project';
 import { getProject } from '../../store/projectState';
 import { getCompiledTempoMap } from '../../domain/timing/timingCache';
@@ -18,6 +18,8 @@ const PREVIEW_INTERVAL_MS = 50;
 export interface RecordingClock {
   /** `MIDIMessageEvent.timeStamp`와 같은 기준의 지금 시각 (ms) */
   now(): number;
+  /** 출력 시각을 읽는 값들. 컨텍스트가 없으면 null */
+  outputClock(): OutputClock | null;
   audioNow(): number;
   /** 예약한 소리가 귀에 닿기까지 걸리는 시간 (초) */
   outputLatency(): number;
@@ -40,10 +42,16 @@ export interface RecorderOptions {
 /** 아직 저장하지 않은 녹음. 노트의 tick은 곡의 처음부터 셉니다. */
 export interface RecordingDraft { trackId: string; notes: MidiNote[] }
 
-/** `timeStamp`에 사용자가 듣고 있던 소리의 오디오 시각 */
+/**
+ * `timeStamp`에 사용자가 듣고 있던 소리의 오디오 시각.
+ * `currentTime`은 출력 버퍼 단위로 끊어 나아가므로, 쓸 만한 출력 시각이 있으면 그것으로 정한다.
+ */
 export function heardAudioTime(clock: RecordingClock, timeStamp: number): number {
-  const age = Math.max(0, clock.now() - timeStamp) / 1000;
-  return clock.audioNow() - age - clock.outputLatency();
+  const now = clock.now();
+  const age = Math.max(0, now - timeStamp) / 1000;
+  const output = clock.outputClock();
+  const heardNow = output ? getHeardAudioTimeByTimestamp(output, now) : null;
+  return (heardNow ?? clock.audioNow() - clock.outputLatency()) - age;
 }
 
 export class MidiRecorder implements RecordingSource {
@@ -51,6 +59,12 @@ export class MidiRecorder implements RecordingSource {
   private take: NoteTake | null = null;
   private trackId = '';
   private last: TakePosition | null = null;
+  /**
+   * 이 녹음에서 메시지와 지금 시각으로 각각 읽은 가장 늦은 오디오 시각. 출력 시각이 흔들리거나 계산 방법이 바뀌어도
+   * 위치가 뒤로 가지 않게 한다. 늦게 도착한 메시지는 그사이의 `update`보다 앞일 수 있어 따로 둔다.
+   */
+  private messageFloor = -Infinity;
+  private nowFloor = -Infinity;
   private draft: RecordingDraft | null = null;
   private overlayCount = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -77,6 +91,8 @@ export class MidiRecorder implements RecordingSource {
     const step = getPpqn(project) * 4 / getTimeSignature(project)[1];
     const startTick = Math.round(tempo.secondsToTick(startTime));
     this.trackId = trackId;
+    this.messageFloor = -Infinity;
+    this.nowFloor = -Infinity;
     this.take = new NoteTake({
       startTick,
       earliestTick: Math.round(tempo.secondsToTick(startTime - EARLY_SECONDS)),
@@ -105,7 +121,7 @@ export class MidiRecorder implements RecordingSource {
   }
 
   releaseKeys(forgetPedals = false): void {
-    const position = this.position(this.options.clock.now());
+    const position = this.position();
     if (!this.take || !position) return;
     this.take.releaseKeys(position, forgetPedals);
     this.publish(position);
@@ -113,7 +129,7 @@ export class MidiRecorder implements RecordingSource {
 
   /** 누르고 있는 음의 길이와 반복의 넘어감을 반영합니다. */
   update(): void {
-    const position = this.position(this.options.clock.now());
+    const position = this.position();
     if (!this.take || !position) return;
     this.take.advance(position);
     this.publish(position);
@@ -122,7 +138,7 @@ export class MidiRecorder implements RecordingSource {
   finish(): void {
     const take = this.take;
     if (!take) return;
-    const position = this.position(this.options.clock.now()) ?? this.last!;
+    const position = this.position() ?? this.last!;
     const result = take.finish(position);
     const { trackId } = this;
     this.close();
@@ -147,9 +163,14 @@ export class MidiRecorder implements RecordingSource {
     return getCompiledTempoMap(project.timing?.tempoMap ?? [], getPpqn(project));
   }
 
-  private position(timeStamp: number): TakePosition | null {
+  /** `timeStamp`가 없으면 지금의 위치입니다. */
+  private position(timeStamp?: number): TakePosition | null {
     const { clock, transport } = this.options;
-    const located = transport.locateAudioTime(heardAudioTime(clock, timeStamp));
+    const heard = heardAudioTime(clock, timeStamp ?? clock.now());
+    let audioTime = Math.max(heard, this.messageFloor);
+    if (timeStamp === undefined) this.nowFloor = audioTime = Math.max(audioTime, this.nowFloor);
+    else this.messageFloor = audioTime;
+    const located = transport.locateAudioTime(audioTime);
     if (!located) return null;
     const tempo = this.tempo();
     const tick = (seconds: number) => Math.round(tempo.secondsToTick(seconds));

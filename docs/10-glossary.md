@@ -253,7 +253,7 @@ One ordered transport message carrying a byte slice of a logical collaboration m
 ## Heard Position
 
 - Definition: The song position that is coming out of the speakers now. The playhead shows it, later than the scheduled position by the output delay.
-- Code: `getAnchorHeardDelaySeconds`.
+- Code: `getAnchorHeardDelaySeconds`, `getHeardAudioTimeByTimestamp`.
 - Related documentation: [Settings](design/audio/80-audio-settings.md).
 
 ## Recording Offset

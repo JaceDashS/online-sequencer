@@ -29,6 +29,7 @@ export const livePlayer = new LivePlayer(playbackController.getEngine());
 export const midiRecorder = new MidiRecorder({
   clock: {
     now: () => performance.now(),
+    outputClock: () => playbackController.getEngine().getOutputClock(),
     audioNow: () => playbackController.getEngine().getCurrentTime(),
     outputLatency: () => {
       const { outputLatency, baseLatency } = playbackController.getEngine().getLatencyInfo();

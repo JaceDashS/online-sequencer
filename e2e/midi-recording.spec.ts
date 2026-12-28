@@ -100,6 +100,22 @@ const expectRecording = (page: Page) =>
 
 const takeOf = async (page: Page) => (await save(page)).midiParts.filter(part => part.trackId === 'qa-track-3');
 
+/** 120 BPM, PPQN 480이므로 1ms는 0.96 tick입니다. */
+const TICKS_PER_MS = 0.96;
+
+/**
+ * 곡의 0초가 들리는 `performance.now()`. 화면 클럭과 같은 계산을 앱에서 읽습니다.
+ * `measured`가 false면 출력 시각 없이 `currentTime`으로 센 값이라 출력 버퍼 하나까지 어긋날 수 있습니다.
+ */
+const heardSongStart = (page: Page) => page.evaluate(async () => {
+  const paths = ['/src/core/audio/PlaybackController.ts', '/src/core/audio/playbackTimeline.ts'];
+  const [{ playbackController }, { getAnchorHeardDelaySeconds }] = await Promise.all(paths.map(path => import(/* @vite-ignore */ path)));
+  const anchor = playbackController.getPlaybackAnchor();
+  const now = performance.now();
+  const delay = getAnchorHeardDelaySeconds(anchor, playbackController.getEngine().getOutputClock(), now);
+  return { at: now + (delay.seconds - anchor.timelineTime) * 1000, measured: delay.measured };
+});
+
 test('a refused permission is asked only from the menu and says what to do', async ({ page }) => {
   await installFakeMidi(page, { refuse: true });
   await importQaProject(page);
@@ -167,8 +183,11 @@ test('records on the selected track, undoes in one step and survives save and op
 
   await page.keyboard.press('r');
   await expectRecording(page);
+  const songStart = await heardSongStart(page);
   await page.waitForTimeout(600);
-  await tap(page, 38);
+  const pressed = await send(page, [0x90, 38, 100]);
+  await page.waitForTimeout(200);
+  await send(page, [0x80, 38, 0]);
   await page.waitForTimeout(300);
   await tap(page, 42);
   await expect(page.locator('[data-recording-clip]')).toBeVisible();
@@ -180,9 +199,10 @@ test('records on the selected track, undoes in one step and survives save and op
   const saved = await save(page);
   const [take] = saved.midiParts.filter(part => part.trackId === 'qa-track-3');
   expect(take.notes.map(note => note.note)).toEqual([38, 42]);
-  // 0.6초 뒤에 친 음. 120 BPM에서 1초는 960 tick이다.
-  expect(take.startTick + take.notes[0].startTick).toBeGreaterThan(300);
-  expect(take.startTick + take.notes[0].startTick).toBeLessThan(1400);
+  // 음은 누른 순간에 들리던 곡 위치에 있다. 예비 박이 없으면 첫 박이 들리기 전에 '녹음 중'이 보이므로,
+  // 0.6초를 기다려도 그 위치는 576 tick보다 앞이다. 출력 시각이 없으면 버퍼 하나(약 90ms)까지 어긋난다.
+  const heard = (pressed - songStart.at) * TICKS_PER_MS;
+  expect(Math.abs(take.startTick + take.notes[0].startTick - heard)).toBeLessThan(songStart.measured ? 20 : 100);
   expect(take.notes[0].durationTicks).toBeGreaterThan(100);
 
   await page.keyboard.press('Control+z');
@@ -198,6 +218,37 @@ test('records on the selected track, undoes in one step and survives save and op
   });
   await expect(parts(page)).toHaveCount(before + 1);
   expect((await takeOf(page))[0].notes).toEqual(take.notes);
+});
+
+test('notes keep the gaps of their time stamps wherever they fall in the output buffer', async ({ page }) => {
+  await installFakeMidi(page);
+  await importQaProject(page);
+  await connect(page);
+  await trackHeader(page, 'QA Empty Track').click();
+  await recordButton(page).click();
+  await expectRecording(page);
+  await page.waitForTimeout(600);
+  // 간격을 버퍼 길이(약 90ms)의 배수가 아니게 바꿔 가며 칩니다.
+  const stamps = await page.evaluate(async () => {
+    const { fakeMidi } = window as unknown as FakeWindow;
+    const sent: number[] = [];
+    for (let index = 0; index < 12; index++) {
+      await new Promise(resolve => setTimeout(resolve, 190 + (index * 37) % 93));
+      sent.push(fakeMidi.send('kb', [0x90, 40 + index, 100]));
+      await new Promise(resolve => setTimeout(resolve, 30));
+      fakeMidi.send('kb', [0x80, 40 + index, 0]);
+    }
+    return sent;
+  });
+  await recordButton(page).click();
+  await expect(recordButton(page)).toHaveAttribute('data-recording-state', 'idle');
+  const notes = (await takeOf(page))[0].notes;
+  expect(notes.map(note => note.note)).toEqual(stamps.map((_, index) => 40 + index));
+  const errors = notes.map((note, index) =>
+    Math.abs((note.startTick - notes[0].startTick) / TICKS_PER_MS - (stamps[index] - stamps[0])));
+  console.log(`Recorded gap error: max ${Math.max(...errors).toFixed(1)} ms`);
+  // 출력 시각의 흔들림(측정 약 4ms)과 tick 반올림을 허용합니다. `currentTime`으로 세면 최대 90ms 어긋납니다.
+  expect(Math.max(...errors)).toBeLessThan(15);
 });
 
 test('counts in with the metronome on', async ({ page }) => {

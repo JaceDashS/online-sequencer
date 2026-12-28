@@ -63,7 +63,7 @@ function rig({ quantize = false, loop = null as LoopSpan | null, pedals = [] as 
   let audio = 10;
   const overlays: Array<MidiPart | null> = [];
   const recorder = new MidiRecorder({
-    clock: { now: () => audio * 1000, audioNow: () => audio, outputLatency: () => LATENCY },
+    clock: { now: () => audio * 1000, outputClock: () => null, audioNow: () => audio, outputLatency: () => LATENCY },
     transport: {
       locateAudioTime: at => locateInLoop(loop, at - 10),
       getActiveLoop: () => loop,
@@ -240,11 +240,107 @@ test('never plays an audio track and falls back to the first instrument track', 
 // 時刻の変換と録音
 // ---------------------------------------------------------------------------
 
-test('converts the message time stamp to the audio time that was heard', () => {
-  const clock = { now: () => 5_000, audioNow: () => 20, outputLatency: () => 0.05 };
-  assert.ok(Math.abs(heardAudioTime(clock, 4_900) - 19.85) < 1e-9);
+test('converts the message time stamp with the output timestamp', () => {
+  // performance 5000ms에 컨텍스트의 19.8초가 들린다.
+  const clock = {
+    now: () => 5_000, audioNow: () => 20, outputLatency: () => 0.05,
+    outputClock: () => ({ currentTime: 20, contextTime: 19.7, performanceTime: 4_900 }),
+  };
+  assert.ok(Math.abs(heardAudioTime(clock, 4_950) - 19.75) < 1e-9);
   // 미래의 타임스탬프는 지금으로 본다.
-  assert.ok(Math.abs(heardAudioTime(clock, 6_000) - 19.95) < 1e-9);
+  assert.ok(Math.abs(heardAudioTime(clock, 6_000) - 19.8) < 1e-9);
+});
+
+test('falls back to the reported latency without a usable output timestamp', () => {
+  const unusable = [
+    null,
+    { currentTime: 20 },
+    { currentTime: 20, contextTime: 0, performanceTime: 0 },
+    { currentTime: 20, contextTime: 19.7, performanceTime: 0 },
+    // 지연이 음수이거나 1초를 넘는 측정
+    { currentTime: 20, contextTime: 21, performanceTime: 4_900 },
+    { currentTime: 20, contextTime: 17, performanceTime: 4_900 },
+  ];
+  for (const output of unusable) {
+    const clock = { now: () => 5_000, outputClock: () => output, audioNow: () => 20, outputLatency: () => 0.05 };
+    assert.ok(Math.abs(heardAudioTime(clock, 4_900) - 19.85) < 1e-9, JSON.stringify(output));
+    assert.ok(Math.abs(heardAudioTime(clock, 6_000) - 19.95) < 1e-9, JSON.stringify(output));
+  }
+});
+
+/** `now`(ms)와 출력 시각을 직접 정하는 녹음기. 곡의 0초는 오디오 시각 10초입니다. */
+function clockRig() {
+  const state = { now: 10_000, currentTime: 10, output: null as { contextTime: number; performanceTime: number } | null };
+  const recorder = new MidiRecorder({
+    clock: {
+      now: () => state.now, audioNow: () => state.currentTime, outputLatency: () => LATENCY,
+      outputClock: () => state.output && { currentTime: state.currentTime, ...state.output },
+    },
+    transport: { locateAudioTime: at => locateInLoop(null, at - 10), getActiveLoop: () => null, setRecordingOverlay: () => {} },
+    isQuantizeEnabled: () => false,
+    pedalsDown: () => [],
+    unavailableReason: () => null,
+  });
+  const send = (timeStamp: number, data: number[]) => recorder.handle(parseMidiMessage(data)!, timeStamp, 'in');
+  return { state, recorder, send };
+}
+
+test('keeps the gap of the time stamps while the audio clock stands still between buffers', () => {
+  setProject(song(), true);
+  const { state, recorder, send } = clockRig();
+  // 컨텍스트의 시각 t초는 performance t초에 0.14초 늦게 들린다. `currentTime`은 0.09초씩만 나아간다.
+  state.output = { contextTime: 9.86, performanceTime: 10_000 };
+  recorder.begin('t', 0);
+  const stamps = [10_500, 10_531, 10_562, 10_593];
+  stamps.forEach((stamp, index) => {
+    state.now = stamp + 2;
+    state.currentTime = Math.floor(stamp / 90) * 0.09;
+    send(stamp, on(60 + index));
+    send(stamp, off(60 + index));
+  });
+  recorder.finish();
+  // 10.5초에 들린 것은 곡의 0.36초(346 tick)이고, 31ms는 약 30 tick이다.
+  assert.deepEqual(getProject().midiParts[0].notes.map(note => note.startTick), [346, 375, 405, 435]);
+});
+
+test('never moves a position back when the clock jitters or its source changes', () => {
+  setProject(song(), true);
+  const { state, recorder, send } = clockRig();
+  state.output = { contextTime: 10, performanceTime: 10_000 };
+  recorder.begin('t', 0);
+  state.now = 11_000; state.currentTime = 11;
+  send(11_000, on(60));
+  // 출력 시각이 5ms 뒤로 흔들린 뒤에 1ms 만에 뗀다.
+  state.output = { contextTime: 9.995, performanceTime: 10_000 };
+  state.now = 11_001;
+  send(11_001, off(60));
+  state.output = { contextTime: 10, performanceTime: 10_000 };
+  state.now = 11_500; state.currentTime = 11.5;
+  send(11_500, on(62));
+  state.now = 11_600; state.currentTime = 11.6;
+  recorder.update();
+  const before = recorder.getDraft()!.notes[1].durationTicks;
+  // 출력 시각이 사라져 약 0.2초 이른 값이 나오는 방법으로 바뀐다.
+  state.output = null;
+  state.currentTime = 11.44; state.now = 11_620;
+  recorder.update();
+  assert.equal(recorder.getDraft()!.notes[1].durationTicks, before);
+  recorder.finish();
+  const notes = getProject().midiParts[0].notes;
+  assert.deepEqual(notes.map(note => [note.startTick, note.durationTicks]), [[960, 1], [1440, before]]);
+});
+
+test('places a late message before the update that ran ahead of it', () => {
+  setProject(song(), true);
+  const { state, recorder, send } = clockRig();
+  state.output = { contextTime: 10, performanceTime: 10_000 };
+  recorder.begin('t', 0);
+  state.now = 11_100; state.currentTime = 11.1;
+  recorder.update();
+  send(11_000, on(60));
+  send(11_050, off(60));
+  recorder.finish();
+  assert.deepEqual(getProject().midiParts[0].notes.map(note => [note.startTick, note.durationTicks]), [[960, 48]]);
 });
 
 test('makes a part of whole bars, with the latency taken out, as one undo step and one change', () => {

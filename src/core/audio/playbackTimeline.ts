@@ -64,6 +64,17 @@ export type OutputClock = {
 };
 
 /**
+ * `performanceNow`(ms)에 장치에서 나오는 오디오 시각. 출력 시각이 없거나 지연이 말이 안 되면 null이다.
+ */
+export function getHeardAudioTimeByTimestamp(clock: OutputClock, performanceNow: number): number | null {
+  const { currentTime, contextTime = 0, performanceTime = 0 } = clock;
+  if (contextTime <= 0 || performanceTime <= 0) return null;
+  const heardTime = contextTime + (performanceNow - performanceTime) / 1000;
+  const outputDelay = currentTime - heardTime;
+  return outputDelay >= 0 && outputDelay <= MAX_OUTPUT_DELAY_SECONDS ? heardTime : null;
+}
+
+/**
  * 기준점의 소리가 들릴 때까지 남은 시간 (초). 이미 들렸으면 음수다.
  * 출력 시각이 쓸 만하면 그것으로 정하고(`measured`), 아니면 보고된 `outputLatency`를 더한다.
  */
@@ -72,15 +83,10 @@ export function getAnchorHeardDelaySeconds(
   clock: OutputClock,
   performanceNow: number
 ): { seconds: number; measured: boolean } {
-  const { currentTime, contextTime = 0, performanceTime = 0, outputLatency = 0 } = clock;
+  const { currentTime, outputLatency = 0 } = clock;
   const scheduled = getAnchorStartDelaySeconds(anchor, currentTime);
-  if (contextTime > 0 && performanceTime > 0) {
-    const heardTime = contextTime + (performanceNow - performanceTime) / 1000;
-    const outputDelay = currentTime - heardTime;
-    if (outputDelay >= 0 && outputDelay <= MAX_OUTPUT_DELAY_SECONDS) {
-      return { seconds: anchor.audioTime - heardTime, measured: true };
-    }
-  }
+  const heardTime = getHeardAudioTimeByTimestamp(clock, performanceNow);
+  if (heardTime !== null) return { seconds: anchor.audioTime - heardTime, measured: true };
   const reported = outputLatency > 0 && outputLatency <= MAX_OUTPUT_DELAY_SECONDS ? outputLatency : 0;
   return { seconds: scheduled + reported, measured: false };
 }

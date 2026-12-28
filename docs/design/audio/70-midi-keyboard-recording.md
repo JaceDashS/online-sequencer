@@ -25,11 +25,18 @@ flowchart LR
 
 ## Time Conversion
 
-들은 오디오 시각은 `currentTime - (performance.now() - timeStamp) - outputLatency`이다. `outputLatency`가 없으면 `baseLatency`를 쓴다. `PlaybackController.locateAudioTime`이 이 시각을 (회차, 곡의 초)로 바꾸고 템포맵으로 tick을 구한다. 일시정지와 정지는 앵커를 지우기 전에 `subscribeHalt`로 알려 녹음이 마지막 위치를 읽는다.
+들은 오디오 시각은 `heardAudioTime`이 구한다.
+
+1. 출력 시각이 쓸 만하면 `contextTime + (timeStamp - performanceTime) / 1000`이다. 판정은 화면 클럭과 같은 `getHeardAudioTimeByTimestamp`([Heard Position](80-audio-settings.md#heard-position))다.
+2. 아니면 `currentTime - (performance.now() - timeStamp) / 1000 - outputLatency`이다. `outputLatency`가 없으면 `baseLatency`를 쓴다. `currentTime`은 출력 버퍼 단위(기본 설정 약 90ms)로 나아가므로 이 방법은 버퍼 하나까지 어긋난다.
+
+미래의 `timeStamp`는 지금으로 본다. 출력 시각은 읽을 때마다 몇 ms 흔들리고 두 방법의 값은 다를 수 있으므로, `MidiRecorder`는 녹음 한 번 동안 읽은 시각에 바닥을 둔다. 메시지는 앞의 메시지보다, `update`·`releaseKeys`·`finish`가 읽는 지금 위치는 앞의 모든 위치보다 앞으로 가지 않는다. 늦게 처리한 메시지는 그사이의 `update`보다 앞선 자기 시각을 지킨다. 두 방법이 바뀌며 뒤로 가야 할 때는 바닥에 머무르므로 그동안 친 음이 같은 위치에 모일 수 있다.
+
+`PlaybackController.locateAudioTime`이 이 시각을 (회차, 곡의 초)로 바꾸고 템포맵으로 tick을 구한다. 일시정지와 정지는 앵커를 지우기 전에 `subscribeHalt`로 알려 녹음이 마지막 위치를 읽는다.
 
 예비 박은 앵커의 시작 여유를 한 마디만큼 늘리고 그 구간에 메트로놈 클릭만 예약한다. 협업 상대에게 보내는 `play`는 예비 박이 끝난 뒤에 보낸다.
 
-화면의 상태는 첫 박이 들릴 때 `countIn`에서 `recording`으로 바뀐다. 첫 박은 기준점보다 출력 지연만큼 뒤에 들리므로, 예비 박의 길이가 아니라 `getAnchorHeardDelaySeconds`로 기다린다. 길이만 기다리면 '녹음 중'이 약 0.2초 먼저 보이고, 그때 친 음은 시작 전의 음이라 버려진다.
+메트로놈이 꺼져 있으면 앵커를 정하자마자 `recording`이 되어, 첫 박이 들리기 전에 '녹음 중'이 보인다. 예비 박이 있으면 화면의 상태는 첫 박이 들릴 때 `countIn`에서 `recording`으로 바뀐다. 첫 박은 기준점보다 출력 지연만큼 뒤에 들리므로, 예비 박의 길이가 아니라 `getAnchorHeardDelaySeconds`로 기다린다. 길이만 기다리면 '녹음 중'이 약 0.2초 먼저 보이고, 그때 친 음은 시작 전의 음이라 버려진다.
 
 ## Loop
 
@@ -48,7 +55,7 @@ Electron 39는 `sysex: false`로 요청해도 권한을 `midiSysex`로 묻는다
 ## Scenario
 
 - Input: 120 BPM, 출력 지연 40ms, 곡의 2.5초가 들릴 때 친 음
-- Steps: 메시지 시각에서 지연을 빼고 tick으로 바꾼다.
+- Steps: 메시지 시각에 들리던 오디오 시각을 구해 tick으로 바꾼다.
 - Result: 2400 tick에 기록한다. 지연을 빼지 않으면 약 38 tick 늦다.
 
 [Specification](../../specs/audio/70-midi-keyboard-recording.md) · [Architecture](../playback/15-playback-architecture.md) · [Test cases](../../testing/test-cases/audio/70-midi-keyboard-recording.md)

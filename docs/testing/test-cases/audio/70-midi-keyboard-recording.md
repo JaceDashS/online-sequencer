@@ -55,10 +55,45 @@
 
 ## Heard Time
 
-- Input: 메시지 시각이 100ms 전이고 출력 지연이 50ms
+- Input: performance 5000ms에 컨텍스트의 19.8초가 들리는 출력 시각, 4950ms의 메시지
 - Steps: 오디오 시각으로 바꾼다.
-- Result: 150ms 앞의 시각이다. 미래의 시각은 지금으로 본다.
-- Test: [midi-recording-tests.ts](../../../../scripts/unit-tests/midi-recording-tests.ts) → "converts the message time stamp to the audio time that was heard"
+- Result: 19.75초다. 미래의 시각은 지금으로 본다.
+- Test: [midi-recording-tests.ts](../../../../scripts/unit-tests/midi-recording-tests.ts) → "converts the message time stamp with the output timestamp"
+
+## Heard Time Without Output Timestamp
+
+- Input: 출력 시각이 없거나 0이거나 지연이 음수 또는 1초 초과, 메시지 시각이 100ms 전이고 출력 지연이 50ms
+- Steps: 오디오 시각으로 바꾼다.
+- Result: `currentTime`보다 150ms 앞의 시각이다.
+- Test: [midi-recording-tests.ts](../../../../scripts/unit-tests/midi-recording-tests.ts) → "falls back to the reported latency without a usable output timestamp"
+
+## Stepping Audio Clock
+
+- Input: `currentTime`이 90ms씩 나아가고, 31ms 간격으로 친 네 음
+- Steps: 녹음하고 끝낸다.
+- Result: 음의 간격이 `timeStamp`의 간격과 같다.
+- Test: [midi-recording-tests.ts](../../../../scripts/unit-tests/midi-recording-tests.ts) → "keeps the gap of the time stamps while the audio clock stands still between buffers"
+
+## Recorded Gaps
+
+- Input: 녹음 중에 버퍼 안의 서로 다른 곳에서 친 12음
+- Steps: 저장한 노트의 간격을 `timeStamp`의 간격과 비교한다.
+- Result: 차이가 15ms보다 작다. 2026-12-29 Chromium 141의 Windows와 Linux에서 최대 5ms였고, `currentTime`으로 셀 때는 85ms까지였다.
+- Test: [midi-recording.spec.ts](../../../../e2e/midi-recording.spec.ts) → "notes keep the gaps of their time stamps wherever they fall in the output buffer"
+
+## Position Never Goes Back
+
+- Input: 녹음 중에 출력 시각이 5ms 흔들리고, 이어서 사라져 더 이른 값이 나오는 방법으로 바뀜
+- Steps: 음을 1ms 만에 떼고, 누른 음이 있는 채로 `update`와 종료를 한다.
+- Result: 뗀 위치가 누른 위치보다 앞서지 않고, 길이가 줄지 않는다.
+- Test: [midi-recording-tests.ts](../../../../scripts/unit-tests/midi-recording-tests.ts) → "never moves a position back when the clock jitters or its source changes"
+
+## Late Message
+
+- Input: `update`가 읽은 시각보다 앞의 `timeStamp`를 가진 메시지
+- Steps: 메시지를 처리하고 끝낸다.
+- Result: 메시지의 시각에 기록한다.
+- Test: [midi-recording-tests.ts](../../../../scripts/unit-tests/midi-recording-tests.ts) → "places a late message before the update that ran ahead of it"
 
 ## New Part
 
@@ -178,7 +213,7 @@
 
 - Input: 빈 드럼 트랙
 - Steps: `R`로 녹음하고 실행 취소, 다시 실행, 저장, 열기를 한다.
-- Result: 녹음 중에 음이 보이고, 한 번에 되돌아가며, 저장한 파일에 같은 노트가 있다.
+- Result: 녹음 중에 음이 보이고, 한 번에 되돌아가며, 저장한 파일에 같은 노트가 있다. 첫 음은 누른 순간에 들리던 곡 위치에 있다(출력 시각이 있으면 20 tick 안).
 - Test: [midi-recording.spec.ts](../../../../e2e/midi-recording.spec.ts) → "records on the selected track, undoes in one step and survives save and open"
 
 ## Electron Permission

@@ -60,7 +60,7 @@
 
 화면 클럭은 오디오 기준점이 스피커에서 들리는 시각에 맞춰 돈다(`getAnchorHeardDelaySeconds`).
 
-1. `AudioContext.getOutputTimestamp()`의 `contextTime`·`performanceTime`으로 지금 들리는 컨텍스트 시각을 센다. 지연이 0초에서 1초 사이일 때만 믿는다.
+1. `AudioContext.getOutputTimestamp()`의 `contextTime`·`performanceTime`으로 지금 들리는 컨텍스트 시각을 센다. 지연이 0초에서 1초 사이일 때만 믿는다(`getHeardAudioTimeByTimestamp`). [MIDI 녹음](70-midi-keyboard-recording.md#time-conversion)도 이 판정으로 `timeStamp`를 바꾼다.
 2. 아니면 `currentTime` 기준의 남은 시간에 `outputLatency`(0초 초과 1초 이하)를 더한다. 둘 다 없으면 지연을 더하지 않는다.
 
 새 컨텍스트의 출력 시각은 처음 약 100ms 동안 0이므로, 재생 시작 전에 최대 500ms까지 기다린다(`waitForOutputClock`). 재생 중에는 500ms마다 다시 재고, 들리는 시각이 50ms 넘게 어긋나면 클럭을 다시 맞춘다. 오디오 예약은 이 값을 읽지 않는다.
