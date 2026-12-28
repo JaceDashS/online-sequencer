@@ -185,6 +185,18 @@ export async function seams() {
   return { dry: diff(wholeDry, blocksDry), echo: diff(whole, blocks), level: peak(whole.left) };
 }
 
+/** 곡의 피아노 간격은 같은 음이름이 겹칠 때 두 번째 음을 늦춥니다. 처음 달라지는 샘플을 돌려줍니다. */
+export async function pianoSpread() {
+  const song = (pianoNoteSpreadMs: number) => project({
+    tracks: [instrumentTrack('a', 'piano')], settings: { pianoNoteSpreadMs },
+    midiParts: [part('a', [note(0, 2 * SECOND, 60), note(SECOND / 2, SECOND, 72)])],
+  });
+  const none = await render(song(0));
+  const spread = await render(song(20));
+  const first = none.left.findIndex((value, frame) => Math.abs(value - spread.left[frame]) > 1e-4);
+  return { first: first / RATE };
+}
+
 export async function cancel() {
   const controller = new AbortController();
   const seen: number[] = [];

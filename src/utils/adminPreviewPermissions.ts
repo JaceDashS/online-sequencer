@@ -6,7 +6,7 @@ export interface AdminPermission {
 }
 
 /**
- * 개발자 패널 표시·동작에 필요한 권한 (jace-s 관리 메뉴 기준)
+ * 설정 창의 Administrator 항목 표시·동작에 필요한 권한 (jace-s 관리 메뉴 기준)
  * 진단·모니터링 성격이라 monitor read에 묶는다. 바꾸려면 이 값만 고친다.
  */
 export const DEVELOPER_PANEL_PERMISSION: AdminPermission = { menu: 'monitor', level: 'read' };

@@ -1,4 +1,4 @@
-# Audio Settings
+# Settings
 
 - [Spec](../../../specs/audio/80-audio-settings.md)
 - [Design](../../../design/audio/80-audio-settings.md)
@@ -106,3 +106,82 @@
 - Steps: `monitorStream`을 부르고 `stop`한다.
 - Result: `AudioContext`는 하나만 만들고, 끌 때마다 트랙을 멈추고 입력을 끊고 컨텍스트를 `suspend`한다.
 - Test: [audio-settings-tests.ts](../../../../scripts/unit-tests/audio-settings-tests.ts) → "the input meter reuses one audio context and releases the stream"
+
+## Invalid Playback Values
+
+- Input: 재생 필드가 없거나 형식이나 범위가 틀림
+- Steps: 곡을 연다.
+- Result: 0.75초, 자동 증가 켜기, 간격 0ms로 읽는다.
+- Test: [audio-settings-tests.ts](../../../../scripts/unit-tests/audio-settings-tests.ts) → "playback values are optional and read as the default when missing or invalid"
+
+## Schedule Ahead Lower Limit
+
+- Input: 스케줄러 간격, 지연 배수, 가장 큰 버퍼, 부족 기준
+- Steps: 합을 계산한다.
+- Result: 하한은 합보다 작지 않고 10ms 넘게 크지 않다.
+- Test: [audio-settings-tests.ts](../../../../scripts/unit-tests/audio-settings-tests.ts) → "the lower limit covers one late scheduler tick, the largest buffer and the low margin"
+
+## Values Applied Without The Window
+
+- Input: 재생 값이 있는 곡
+- Steps: 열고, 다른 곡으로 바꾸고, 값을 바꾸고, 복구한다.
+- Result: 스케줄러와 엔진이 그때의 곡 값을 쓴다.
+- Test: [audio-settings-tests.ts](../../../../scripts/unit-tests/audio-settings-tests.ts) → "the scheduler and the piano spread follow the song without the window"
+
+## Visitor Changes Advanced Values
+
+- Input: 로그인하지 않은 방문자
+- Steps: 값을 바꿔 저장하고 값이 없는 곡을 연 뒤 저장한 곡을 다시 연다.
+- Result: 없는 곡은 기본값이고 저장한 곡은 바꾼 값이다. Administrator는 보이지 않는다.
+- Test: [settings.spec.ts](../../../../e2e/settings.spec.ts) → "a visitor changes playback values, saves the song and finds them again"
+
+## Reset Advanced
+
+- Input: 바꾼 곡 값과 컴퓨터 값
+- Steps: 새로고침한 뒤 Reset advanced to defaults를 누른다.
+- Result: 컴퓨터 값은 새로고침에도 남고, 누르면 모두 기본값이다.
+- Test: [settings.spec.ts](../../../../e2e/settings.spec.ts) → "computer values survive a reload and the reset button restores every advanced value"
+- Test: [audio-settings-tests.ts](../../../../scripts/unit-tests/audio-settings-tests.ts) → "computer values fall back to the default for each invalid value and can be reset"
+
+## No Undo Step
+
+- Input: `later` 같은 모르는 필드가 있는 곡
+- Steps: 재생 값을 바꾸고 초기화한다.
+- Result: 다른 필드는 남고 실행 취소 기록은 늘지 않는다.
+- Test: [audio-settings-tests.ts](../../../../scripts/unit-tests/audio-settings-tests.ts) → "a playback value change keeps other fields, adds no undo step and can be reset"
+
+## Playback Values In A Room
+
+- Input: 호스트와 참가자의 재생 값이 다르고 옛 호스트가 값을 보냄
+- Steps: 초기 상태를 주고받는다.
+- Result: 보내지 않고 받지 않으며 각자의 값이 남는다.
+- Test: [sync-tests](../../../../scripts/sync-tests/index.ts) → "SyncManager: playback settings stay with each participant"
+
+## Piano Spread In WAV
+
+- Input: 같은 음이름이 겹치는 곡의 간격 0ms와 20ms
+- Steps: WAV로 내보낸다.
+- Result: 두 번째 음부터 달라진다.
+- Test: [wav-export.spec.ts](../../../../e2e/wav-export.spec.ts) → "the song's piano note spread is used"
+
+## Administrator Part
+
+- Input: `monitor` 권한이 없는 관리자와 있는 관리자
+- Steps: 창을 열고 값을 바꾼 뒤 새로고침하고 권한을 회수한다.
+- Result: 없으면 보이지 않는다. 있으면 변경마다 서버를 확인하고, 새로고침하면 기본값이며, 회수 뒤에는 적용하지 않는다.
+- Test: [settings.spec.ts](../../../../e2e/settings.spec.ts) → "an administrator without the permission sees no administrator part"
+- Test: [settings.spec.ts](../../../../e2e/settings.spec.ts) → "the administrator part asks the server before each change and is not saved"
+
+## Keyboard In The Longer Window
+
+- Input: 1121x700, 관리자
+- Steps: Advanced를 열고 Tab으로 끝까지 간다.
+- Result: 포커스는 창 안에서 보이는 순서대로 움직이고 화면 밖 항목은 스크롤된다.
+- Test: [settings.spec.ts](../../../../e2e/settings.spec.ts) → "the longer window is usable with the keyboard at 1121x700"
+
+## Theme Switching Does Not Change The App
+
+- Input: 테마 버튼 10번
+- Steps: 다른 곡을 연다.
+- Result: 타임라인은 새 곡을 보여 준다.
+- Test: [sequencer.spec.ts](../../../../e2e/sequencer.spec.ts) → "keeps the timeline following the song after many theme switches"

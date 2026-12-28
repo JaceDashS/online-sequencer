@@ -10,6 +10,7 @@ import { addMidiPart, updateMidiPart, trimMidiPartStart, updateMultipleMidiParts
 import { getHistoryGeneration } from '../../store/history/partHistory';
 import { selectProject } from '../../store/selectors';
 import { useEventDisplayData } from '../../hooks/useEventDisplayData';
+import { useComputerSettings } from '../../utils/computerSettings';
 import { useUIState, isSplitMode, isSplitByKey3Mode, isSplitByAltMode } from '../../store/uiStore';
 import { useCursorModeKeyboard } from '../../hooks/useCursorModeKeyboard';
 import { TIMELINE_CONSTANTS, UI_CONSTANTS } from '../../constants/ui';
@@ -72,8 +73,8 @@ const EventDisplay: React.FC<EventDisplayProps> = ({
   const contentRef = useRef<HTMLDivElement>(null);
   
   // Step 10: ??? ??? - useEventDisplayData ??? ??? ????
-  const projectSubscriptionEnabled = ui.devModeEnabled ? ui.timelineProjectSubscriptionEnabled : true;
-  const { tracks } = useEventDisplayData({ freeze: ui.freezeTimelineRender, subscribeProjectChanges: projectSubscriptionEnabled });
+  const { tracks } = useEventDisplayData({ freeze: ui.freezeTimelineRender, subscribeProjectChanges: ui.timelineProjectSubscriptionEnabled });
+  const { timelineOverscan } = useComputerSettings();
   
   // PPQN ????
   const project = selectProject();
@@ -469,7 +470,7 @@ const EventDisplay: React.FC<EventDisplayProps> = ({
   });
   const pendingVisibleUpdateRef = useRef<number | null>(null);
   const lastVisibleWindowRef = useRef(visibleWindow);
-  const overscanMultiplier = Math.max(0, ui.timelineOverscanMultiplier || 0);
+  const overscanMultiplier = timelineOverscan;
 
   const updateVisibleWindow = useCallback((scrollLeftPx: number) => {
     const viewportWidth = autoScrollViewportWidthRef.current || containerRef.current?.clientWidth || 0;

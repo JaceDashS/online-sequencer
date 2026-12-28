@@ -1,10 +1,8 @@
 import { createContext, useContext, useCallback, useReducer, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { setDebugLogBufferSize as setDebugLogBufferSizeInLogger } from '../utils/debugLogger';
-import { audioLevelStore } from '../utils/audioLevelStore';
 import { UI_CONSTANTS } from '../constants/ui';
-import { setPlaybackDriftLoggingEnabled, setPlaybackDriftThresholdMs, setPlaybackTime } from '../utils/playbackTimeStore';
-import { setLongTaskLogEnabled, setScheduleLogEnabled } from '../utils/debugLogToggles';
+import { setPlaybackTime } from '../utils/playbackTimeStore';
 
 export type InspectorTab = 'effects' | 'todo';
 
@@ -47,19 +45,10 @@ export interface UIState {
   // 오토스크롤 상태
   isAutoScrollEnabled: boolean;
   timelineProjectSubscriptionEnabled: boolean;
-  timelineOverscanMultiplier: number;
 
   // 디버그 로그 버퍼 사이즈
   debugLogBufferSize: number;
-  playbackDriftMs: number;
-  playbackDriftLoggingEnabled: boolean;
-  scheduleLogEnabled: boolean;
-  longTaskLogEnabled: boolean;
-  pitchOffsetMaxMs: number; // 같은 음계 간섭 방지를 위한 최대 시간 오프셋 (밀리초)
-  scheduleLookaheadSeconds: number;
-  levelMeterEnabled: boolean;
   freezeTimelineRender: boolean;
-  devModeEnabled: boolean;
   
   // 커서 모드 상태
   cursorMode: 'splitByKey3Normal' | 'splitByKey3Quantized' | 'splitByAltNormal' | 'splitByAltQuantized' | 'mergeByKey4' | null;
@@ -124,19 +113,9 @@ export interface UIActions {
   setIsAutoScrollEnabled: (enabled: boolean) => void;
   toggleAutoScroll: () => void;
   setTimelineProjectSubscriptionEnabled: (enabled: boolean) => void;
-  setTimelineOverscanMultiplier: (value: number) => void;
 
   setDebugLogBufferSize: (size: number) => void;
-  setPlaybackDriftMs: (value: number) => void;
-  setPlaybackDriftLoggingEnabled: (enabled: boolean) => void;
-  setScheduleLogEnabled: (enabled: boolean) => void;
-  setLongTaskLogEnabled: (enabled: boolean) => void;
-  setPitchOffsetMaxMs: (value: number) => void;
-  setScheduleLookaheadSeconds: (value: number) => void;
-  setLevelMeterEnabled: (enabled: boolean) => void;
   setFreezeTimelineRender: (enabled: boolean) => void;
-  setDevModeEnabled: (enabled: boolean) => void;
-  toggleDevMode: () => void;
   
   setCursorMode: (mode: 'splitByKey3' | 'splitByAlt' | 'mergeByKey4' | null) => void;
   toggleSplit: () => void;
@@ -196,20 +175,10 @@ export type UIAction =
   | { type: 'SET_IS_AUTO_SCROLL_ENABLED'; payload: boolean }
   | { type: 'TOGGLE_AUTO_SCROLL' }
   | { type: 'SET_TIMELINE_PROJECT_SUBSCRIPTION_ENABLED'; payload: boolean }
-  | { type: 'SET_TIMELINE_OVERSCAN_MULTIPLIER'; payload: number }
   
   // 디버그 및 설정
   | { type: 'SET_DEBUG_LOG_BUFFER_SIZE'; payload: number }
-  | { type: 'SET_PLAYBACK_DRIFT_MS'; payload: number }
-  | { type: 'SET_PLAYBACK_DRIFT_LOGGING_ENABLED'; payload: boolean }
-  | { type: 'SET_SCHEDULE_LOG_ENABLED'; payload: boolean }
-  | { type: 'SET_LONGTASK_LOG_ENABLED'; payload: boolean }
-  | { type: 'SET_PITCH_OFFSET_MAX_MS'; payload: number }
-  | { type: 'SET_SCHEDULE_LOOKAHEAD_SECONDS'; payload: number }
-  | { type: 'SET_LEVEL_METER_ENABLED'; payload: boolean }
   | { type: 'SET_FREEZE_TIMELINE_RENDER'; payload: boolean }
-  | { type: 'SET_DEV_MODE_ENABLED'; payload: boolean }
-  | { type: 'TOGGLE_DEV_MODE' }
   
   // 커서 모드
   | { type: 'SET_CURSOR_MODE'; payload: 'splitByKey3' | 'splitByAlt' | 'mergeByKey4' | null }
@@ -312,18 +281,9 @@ const initialState: UIState = {
   isQuantizeEnabled: false,
   isMetronomeOn: false,
   isAutoScrollEnabled: false,
-  timelineProjectSubscriptionEnabled: false,
-  timelineOverscanMultiplier: 0.5,
+  timelineProjectSubscriptionEnabled: true,
   debugLogBufferSize: 0,
-  playbackDriftMs: 10,
-  playbackDriftLoggingEnabled: false,
-  scheduleLogEnabled: false,
-  longTaskLogEnabled: false,
-  pitchOffsetMaxMs: 0, // 기본값: 0ms
-  scheduleLookaheadSeconds: 0.75,
-  levelMeterEnabled: true,
   freezeTimelineRender: false,
-  devModeEnabled: false,
   cursorMode: null,
     mergeFlashActive: false,
     duplicateModeActive: false,
@@ -334,10 +294,6 @@ const initialState: UIState = {
 };
 
 setDebugLogBufferSizeInLogger(initialState.debugLogBufferSize);
-setPlaybackDriftThresholdMs(initialState.playbackDriftMs);
-setPlaybackDriftLoggingEnabled(initialState.playbackDriftLoggingEnabled);
-setScheduleLogEnabled(initialState.scheduleLogEnabled);
-setLongTaskLogEnabled(initialState.longTaskLogEnabled);
 
 /**
  * UI 상태 리듀서
@@ -425,13 +381,6 @@ const uiReducer = (state: UIState, action: UIAction): UIState => {
       return { ...state, isAutoScrollEnabled: !state.isAutoScrollEnabled };
     case 'SET_TIMELINE_PROJECT_SUBSCRIPTION_ENABLED':
       return { ...state, timelineProjectSubscriptionEnabled: Boolean(action.payload) };
-    case 'SET_TIMELINE_OVERSCAN_MULTIPLIER': {
-      const nextValue = Number(action.payload);
-      if (!Number.isFinite(nextValue)) {
-        return state;
-      }
-      return { ...state, timelineOverscanMultiplier: Math.max(0, nextValue) };
-    }
     
     // 디버그 및 설정
     case 'SET_DEBUG_LOG_BUFFER_SIZE': {
@@ -441,53 +390,10 @@ const uiReducer = (state: UIState, action: UIAction): UIState => {
       setDebugLogBufferSizeInLogger(nextSize); // 부작용: debugLogger 업데이트
       return { ...state, debugLogBufferSize: nextSize };
     }
-    case 'SET_PLAYBACK_DRIFT_MS': {
-      const nextValue = Number.isFinite(action.payload) 
-        ? Math.max(0, Math.floor(action.payload)) 
-        : initialState.playbackDriftMs;
-      setPlaybackDriftThresholdMs(nextValue); // 부작용: playbackTimeStore 업데이트
-      return { ...state, playbackDriftMs: nextValue };
-    }
-    case 'SET_PLAYBACK_DRIFT_LOGGING_ENABLED': {
-      const nextValue = Boolean(action.payload);
-      setPlaybackDriftLoggingEnabled(nextValue);
-      return { ...state, playbackDriftLoggingEnabled: nextValue };
-    }
-    case 'SET_SCHEDULE_LOG_ENABLED': {
-      const nextValue = Boolean(action.payload);
-      setScheduleLogEnabled(nextValue);
-      return { ...state, scheduleLogEnabled: nextValue };
-    }
-    case 'SET_LONGTASK_LOG_ENABLED': {
-      const nextValue = Boolean(action.payload);
-      setLongTaskLogEnabled(nextValue);
-      return { ...state, longTaskLogEnabled: nextValue };
-    }
-    case 'SET_PITCH_OFFSET_MAX_MS': {
-      const nextValue = Number.isFinite(action.payload) 
-        ? Math.max(0, Math.min(20, Math.floor(action.payload))) 
-        : initialState.pitchOffsetMaxMs;
-      return { ...state, pitchOffsetMaxMs: nextValue };
-    }
-    case 'SET_SCHEDULE_LOOKAHEAD_SECONDS': {
-      const nextValue = Number.isFinite(action.payload)
-        ? Math.max(0, Math.min(5, Math.round(action.payload * 100) / 100))
-        : initialState.scheduleLookaheadSeconds;
-      return { ...state, scheduleLookaheadSeconds: nextValue };
-    }
-    case 'SET_LEVEL_METER_ENABLED': {
-      const nextValue = Boolean(action.payload);
-      audioLevelStore.setEnabled(nextValue);
-      return { ...state, levelMeterEnabled: nextValue };
-    }
     case 'SET_FREEZE_TIMELINE_RENDER': {
       const nextValue = Boolean(action.payload);
       return { ...state, freezeTimelineRender: nextValue };
     }
-    case 'SET_DEV_MODE_ENABLED':
-      return { ...state, devModeEnabled: action.payload };
-    case 'TOGGLE_DEV_MODE':
-      return { ...state, devModeEnabled: !state.devModeEnabled };
     
     // 플래시 상태
     case 'SET_MERGE_FLASH_ACTIVE':
@@ -666,43 +572,13 @@ export const UIProvider: React.FC<UIProviderProps> = ({ children }) => {
     setTimelineProjectSubscriptionEnabled: useCallback((enabled: boolean) => {
       dispatch({ type: 'SET_TIMELINE_PROJECT_SUBSCRIPTION_ENABLED', payload: enabled });
     }, []),
-    setTimelineOverscanMultiplier: useCallback((value: number) => {
-      dispatch({ type: 'SET_TIMELINE_OVERSCAN_MULTIPLIER', payload: value });
-    }, []),
     
     // 디버그 및 설정
     setDebugLogBufferSize: useCallback((size: number) => {
       dispatch({ type: 'SET_DEBUG_LOG_BUFFER_SIZE', payload: size });
     }, []),
-    setPlaybackDriftMs: useCallback((value: number) => {
-      dispatch({ type: 'SET_PLAYBACK_DRIFT_MS', payload: value });
-    }, []),
-    setPlaybackDriftLoggingEnabled: useCallback((enabled: boolean) => {
-      dispatch({ type: 'SET_PLAYBACK_DRIFT_LOGGING_ENABLED', payload: enabled });
-    }, []),
-    setScheduleLogEnabled: useCallback((enabled: boolean) => {
-      dispatch({ type: 'SET_SCHEDULE_LOG_ENABLED', payload: enabled });
-    }, []),
-    setLongTaskLogEnabled: useCallback((enabled: boolean) => {
-      dispatch({ type: 'SET_LONGTASK_LOG_ENABLED', payload: enabled });
-    }, []),
-    setPitchOffsetMaxMs: useCallback((value: number) => {
-      dispatch({ type: 'SET_PITCH_OFFSET_MAX_MS', payload: value });
-    }, []),
-    setScheduleLookaheadSeconds: useCallback((value: number) => {
-      dispatch({ type: 'SET_SCHEDULE_LOOKAHEAD_SECONDS', payload: value });
-    }, []),
-    setLevelMeterEnabled: useCallback((enabled: boolean) => {
-      dispatch({ type: 'SET_LEVEL_METER_ENABLED', payload: enabled });
-    }, []),
     setFreezeTimelineRender: useCallback((enabled: boolean) => {
       dispatch({ type: 'SET_FREEZE_TIMELINE_RENDER', payload: enabled });
-    }, []),
-    setDevModeEnabled: useCallback((enabled: boolean) => {
-      dispatch({ type: 'SET_DEV_MODE_ENABLED', payload: enabled });
-    }, []),
-    toggleDevMode: useCallback(() => {
-      dispatch({ type: 'TOGGLE_DEV_MODE' });
     }, []),
     
     // 커서 모드

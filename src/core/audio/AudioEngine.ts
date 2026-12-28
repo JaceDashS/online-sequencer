@@ -239,7 +239,7 @@ export class AudioEngine {
   }
 
   /**
-   * 출력 지연 정보 (개발자 패널 표시용)
+   * 출력 지연 정보 (설정 창 표시용)
    * - hintSeconds: AudioContext 생성 때 전달한 latencyHint 선호값 (브라우저가 무시할 수 있음)
    * - baseLatency / outputLatency: 브라우저가 실제로 보고한 값. 지원하지 않거나 컨텍스트가 없으면 null
    */

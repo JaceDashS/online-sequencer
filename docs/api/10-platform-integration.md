@@ -35,12 +35,12 @@ flowchart LR
 | `VITE_API_URL` | `https://api.jace-s.com` (경로에 `/api` 없음, origin만 사용) | 협업 요청 시 "VITE_API_URL is not configured" 오류. 공지·서버 상태 조회와 로그인도 꺼짐 |
 | `VITE_SITE_URL` | `https://jace-s.com` | 로그인·계정 화면을 열 수 없어 로그인 꺼짐 |
 | `VITE_NOTICE_APP_ID` | `4` | 공지를 조회하지 않음(서버 생존 확인만). 피드백 출처 ID는 기본값 `4` 사용 |
-| `VITE_LOGIN_HOSTS` | `online-sequencer.jace-s.com` | 로그인 UI·세션 확인 꺼짐. 운영 개발자 패널도 안 보임. 로컬 개발에서는 비우는 것이 정상 |
+| `VITE_LOGIN_HOSTS` | `online-sequencer.jace-s.com` | 로그인 UI·세션 확인 꺼짐. 설정 창의 Administrator 항목과 미리보기 링크도 운영에서 쓸 수 없음. 로컬 개발에서는 비우는 것이 정상 |
 | `VITE_TURN_SERVER_URL` / `VITE_TURN_USERNAME` / `VITE_TURN_CREDENTIAL` | 필요할 때만 | 공개 STUN만 사용 |
 | `ENABLE_DEVTOOLS` | (Electron main 전용) | 개발자 도구 끔 |
 
 - 빠진 필수 값은 프로덕션 빌드(`vite build`)에서 경고합니다(`vite.config.ts`의 `check-required-env`, 빌드는 계속). 실행 중에는 빠진 값마다 콘솔에 한 번 `[apiConfig] … is not configured` 오류를 남깁니다.
-- `VITE_LOGIN_HOSTS`는 jace-s 서버의 허용 Origin(운영자가 서버 환경 변수로 관리)과 같은 호스트만 넣습니다. 설정하지 않으면 어느 주소에서도 로그인 UI가 숨겨지고 세션 확인 요청도 보내지 않습니다. 이 경우 개발자 패널도 운영에서는 보이지 않습니다.
+- `VITE_LOGIN_HOSTS`는 jace-s 서버의 허용 Origin(운영자가 서버 환경 변수로 관리)과 같은 호스트만 넣습니다. 설정하지 않으면 어느 주소에서도 로그인 UI가 숨겨지고 세션 확인 요청도 보내지 않습니다. 이 경우 설정 창의 Administrator 항목도 운영에서는 보이지 않습니다.
 - `VITE_` 변수는 빌드 시점에 번들에 들어가 누구나 볼 수 있습니다. 비밀값을 넣지 않습니다. 값을 바꾸면 다시 배포해야 반영됩니다.
 - 값은 Vite의 `import.meta.env`에서 먼저 읽고, 없으면 Node `process.env`에서 읽습니다 (스크립트 테스트용).
 - 예전 변수 `VITE_API_BASE_URL`, `VITE_BASE_URL`, `VITE_API_PATH`는 더 이상 읽지 않습니다. 남아 있으면 혼동을 막기 위해 삭제합니다.

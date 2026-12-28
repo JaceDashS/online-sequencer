@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { importQaProject, test, trackHeader } from './fixtures/sequencer';
+import { importQaProject, test, trackHeader, qaProject } from './fixtures/sequencer';
 
 test('loads the bundled demo and offers Record', async ({ page }) => {
   await page.goto('/');
@@ -289,12 +289,12 @@ test('keeps the track list aligned with the vertically scrolled arrangement', as
   }).toBe(0);
 });
 
-test('loads the developer panel on demand in development mode', async ({ page }) => {
-  await importQaProject(page);
-  const panel = page.getByText('LATENCY HINT', { exact: true });
-  await expect(panel).toHaveCount(0);
+test('keeps the timeline following the song after many theme switches', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('[data-part-id]').first()).toBeVisible();
   for (let i = 0; i < 10; i++) await page.getByTitle(/^Switch to (light|dark) mode$/).click();
-  await expect(panel).toBeVisible();
+  await page.locator('input[type=file][accept=".json,.zip"]').setInputFiles(qaProject);
+  await expect(page.locator('[data-part-id="qa-short-1"]')).toBeVisible();
 });
 
 test('keeps the audio engine through a cancelled unload and a back/forward cache visit', async ({ page }) => {

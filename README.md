@@ -91,7 +91,7 @@ There are no built-in defaults for the jace-s settings. Copy `.env.example` and 
 | `VITE_API_URL` | `https://api.jace-s.com` (no `/api` path) | Collaboration, notices and sign-in are disabled |
 | `VITE_SITE_URL` | `https://jace-s.com` | Sign-in is disabled |
 | `VITE_NOTICE_APP_ID` | `41` | Notices are not fetched (health check only) |
-| `VITE_LOGIN_HOSTS` | `online-sequencer.jace-s.com` | Sign-in UI and the production developer panel are hidden |
+| `VITE_LOGIN_HOSTS` | `online-sequencer.jace-s.com` | Sign-in UI, the production administrator settings and preview links are unavailable |
 | `VITE_TURN_SERVER_URL`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL` | Optional | Public STUN servers only |
 
 - `VITE_` values are embedded in the client bundle at build time. Do not put secrets in them, and redeploy after changing them.

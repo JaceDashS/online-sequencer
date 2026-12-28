@@ -91,7 +91,7 @@ flowchart LR
 
 ### Desktop
 
-처리한 페이지의 권한 판정은 [Audio Settings](80-audio-settings.md#desktop-permissions)를 따른다. macOS 빌드는 `build/entitlements.mac.plist`의 `com.apple.security.device.audio-input`과 사용 설명 문구를 담는다.
+처리한 페이지의 권한 판정은 [Settings](80-audio-settings.md#desktop-permissions)를 따른다. macOS 빌드는 `build/entitlements.mac.plist`의 `com.apple.security.device.audio-input`과 사용 설명 문구를 담는다.
 
 ### Recording Scenario
 

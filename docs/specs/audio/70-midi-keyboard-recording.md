@@ -46,4 +46,4 @@ MIDI 건반으로 트랙의 악기를 연주하고, 친 것을 녹음한다. 오
 
 ## Related Settings
 
-MIDI 메뉴에는 [Audio Settings](80-audio-settings.md) 창을 여는 버튼이 있다. 버퍼가 크면 처음 연주하거나 녹음할 때 한 번 알린다.
+MIDI 메뉴에는 [Settings](80-audio-settings.md) 창을 여는 버튼이 있다. 버퍼가 크면 처음 연주하거나 녹음할 때 한 번 알린다.

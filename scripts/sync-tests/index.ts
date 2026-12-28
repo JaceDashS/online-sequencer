@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { mock as clock } from 'node:test';
 
 import { mergeNotes, splitMidiPart, splitNote, undoMidiPart, redoMidiPart } from '../../src/store/projectStore';
-import { setAudioBufferSize } from '../../src/store/actions/settingsActions';
+import { setAudioBufferSize, setPianoNoteSpreadMs, setScheduleAheadSeconds } from '../../src/store/actions/settingsActions';
 import { SyncManager } from '../../src/core/sync/SyncManager';
 import { buildPlaybackEvents } from '../../src/core/audio/buildPlaybackEvents';
 import { playbackController } from '../../src/core/audio/PlaybackController';
@@ -359,6 +359,38 @@ test('SyncManager: the buffer size stays with each participant', () => {
   const next = new SyncManager(createMockCollaborationManager({ clientId: 'guest', isHost: false }).manager);
   next.applyProjectState(fromOldHost());
   assert.equal(getProject().settings?.audioBufferSize, undefined, 'a guest without a choice stays on the default');
+  next.disconnect();
+});
+
+test('SyncManager: playback settings stay with each participant', () => {
+  const values = { scheduleAheadSeconds: 2, autoScheduleAhead: false, pianoNoteSpreadMs: 5 };
+  const hostProject = createTestProject();
+  hostProject.settings = { ...values, later: 1 };
+  setProject(hostProject, true);
+  const host = createMockCollaborationManager({ clientId: 'host', isHost: true });
+  const sender = new SyncManager(host.manager);
+  setScheduleAheadSeconds(3);
+  setPianoNoteSpreadMs(6);
+  assert.equal(host.broadcasts.length, 0, 'a setting change sends nothing');
+  sender.onGuestConnected('guest');
+  const state = (host.sentToGuest[0].message.data as { projectState: { settings?: Record<string, unknown> } }).projectState;
+  assert.deepEqual(state.settings, { later: 1 });
+  assert.equal(getProject().settings?.scheduleAheadSeconds, 3, 'sending does not change the host song');
+  sender.disconnect();
+
+  const fromOldHost = () => ({ ...createTestProject(), settings: { ...values } });
+  const own = createTestProject();
+  own.settings = { scheduleAheadSeconds: 1, pianoNoteSpreadMs: 2 };
+  setProject(own, true);
+  const receiver = new SyncManager(createMockCollaborationManager({ clientId: 'guest', isHost: false }).manager);
+  receiver.applyProjectState(fromOldHost());
+  assert.deepEqual(getProject().settings, { scheduleAheadSeconds: 1, pianoNoteSpreadMs: 2 });
+  receiver.disconnect();
+
+  setProject(createTestProject(), true);
+  const next = new SyncManager(createMockCollaborationManager({ clientId: 'guest', isHost: false }).manager);
+  next.applyProjectState(fromOldHost());
+  assert.deepEqual(getProject().settings, {}, 'a guest without a choice stays on the defaults');
   next.disconnect();
 });
 

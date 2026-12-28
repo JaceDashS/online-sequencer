@@ -1,6 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { corsHeaders, importQaProject, test } from './fixtures/sequencer';
-import { apiOrigin } from './fixtures/origins';
+import { importQaProject, test } from './fixtures/sequencer';
 
 // 진폭을 직접 정하려고 분석기 읽기를 바꾼다. 왼쪽과 오른쪽은 분배기의 출력 번호로 구별한다.
 const stubAnalysers = () => {
@@ -158,26 +157,22 @@ test('hiding the mixer stops the analyser reads and showing it draws again', asy
 });
 
 test('the meter switch removes and restores the meters during playback', async ({ page }) => {
-  await page.route(`${apiOrigin}/auth/session`, (route) => route.fulfill({
-    status: 200,
-    headers: corsHeaders,
-    json: { user: { name: 'qa' }, csrfToken: 'qa', isAdmin: true, adminAccess: { monitor: 'read' } },
-  }));
   await openMixer(page);
   await setLevels(page, 0.45);
   await expect(master(page, 'left')).toHaveAttribute('data-bars', '9');
-  const toggle = page.getByText('METER', { exact: true }).locator('..').getByRole('button');
+  await page.getByTitle('File operations').click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+  const toggle = page.getByRole('checkbox', { name: 'Level meters' });
 
-  await toggle.click();
-  await expect(toggle).toHaveText('[OFF]');
+  await toggle.uncheck();
   await expect(meters(page)).toHaveCount(0);
   const stopped = await reads(page);
   await page.waitForTimeout(500);
   expect(await reads(page)).toBe(stopped);
 
   await setLevels(page, 0.85);
-  await toggle.click();
-  await expect(toggle).toHaveText('[ON]');
+  await toggle.check();
   await expect(master(page, 'left')).toHaveAttribute('data-bars', '17');
 });
 

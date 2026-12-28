@@ -80,10 +80,10 @@ Start-Process cmd -ArgumentList '/c npm run bench -- session --duration 3h > tmp
 `meters`는 세 가지를 잰다.
 
 - `metersOn`: 믹서를 보이고 미터를 켠 상태
-- `metersOff`: 믹서는 보이고 개발자 패널의 METER 스위치로 미터만 끈 상태
+- `metersOff`: 믹서는 보이고 설정 창의 Level meters로 미터만 끈 상태
 - `mixerHidden`: 믹서를 숨긴 상태. 미터 구독이 모두 사라져 분석기 읽기가 멈추고 믹서 화면의 비용도 빠진다.
 
-개발자 패널은 관리자 세션이 필요하므로 세 변형 모두 가짜 관리자 세션으로 연다. 따라서 `load`, `matrix`의 값과는 화면 구성이 조금 다르다. 변형이 여럿인 시나리오는 반복마다 변형을 번갈아 실행한다.
+변형이 여럿인 시나리오는 반복마다 변형을 번갈아 실행한다.
 
 ## Scenario
 

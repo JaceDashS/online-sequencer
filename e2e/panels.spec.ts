@@ -20,16 +20,23 @@ test('a QA note survives later server checks', async ({ page }) => {
   await expect(note).toHaveValue('my observation');
 });
 
-test('developer panel inputs show the value in effect', async ({ page }) => {
+test('setting inputs show the value in effect', async ({ page }) => {
   await page.goto('/');
-  for (let i = 0; i < 10; i += 1) await page.getByTitle(/Switch to (light|dark) mode/).click();
-  const input = (label: string) => page.getByText(label, { exact: true }).locator('..').locator('input');
+  await page.getByTitle('File operations').click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+  const input = (name: string) => page.getByRole('spinbutton', { name });
+  const commit = async (name: string, value: string) => {
+    await input(name).fill(value);
+    await input(name).press('Enter');
+  };
 
-  await input('PITCH OFFSET').fill('-3');
-  await input('PITCH OFFSET').blur();
-  await expect(input('PITCH OFFSET')).toHaveValue('0');
-
-  await input('OVERSCAN').fill('');
-  await input('OVERSCAN').blur();
-  await expect(input('OVERSCAN')).toHaveValue('0.5');
+  await commit('Piano note spread (ms)', '-3');
+  await expect(input('Piano note spread (ms)')).toHaveValue('0');
+  await commit('Schedule ahead (s)', '0.01');
+  await expect(input('Schedule ahead (s)')).toHaveValue('0.25');
+  await commit('Schedule ahead (s)', '9');
+  await expect(input('Schedule ahead (s)')).toHaveValue('5');
+  await commit('Timeline drawn off screen (× width)', '');
+  await expect(input('Timeline drawn off screen (× width)')).toHaveValue('0.5');
 });

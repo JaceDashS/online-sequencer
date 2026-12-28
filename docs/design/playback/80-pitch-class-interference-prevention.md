@@ -4,7 +4,7 @@
 **Software Version**: 0.1.0  
 **Last Updated**: 2026-11-03
 
-**상태**: 기본 비활성화 (`pitchOffsetMaxMs = 0`). 개발자 메뉴에서 값을 올린 경우에만 동작합니다.
+**상태**: 기본 비활성화 (`pitchOffsetMaxMs = 0`). [설정 창](../audio/80-audio-settings.md)의 Piano note spread를 올린 곡에서만 동작합니다.
 
 **카테고리**: 구현 수준 - 오디오 재생 최적화
 
@@ -36,11 +36,11 @@
   - `setPitchOffsetMaxMs()`: 최대 오프셋 값 설정
   - `activeNotesByPitchClass`: 활성 노트 추적 Map
 
-- `src/store/uiStore.tsx`
-  - `pitchOffsetMaxMs`: UI 상태 관리
+- `src/domain/projectSettings.ts`
+  - `readPianoNoteSpreadMs()`: 곡의 `settings.pianoNoteSpreadMs` 읽기
 
-- `src/components/Inspector/DeveloperPanel.tsx`
-  - PITCH OFFSET 컨트롤 (개발자 메뉴)
+- `src/core/audio/PlaybackController.ts`, `src/core/export/wavExport.ts`
+  - 곡의 값을 재생 엔진과 내보내기 엔진에 적용
 
 ---
 
@@ -184,7 +184,7 @@ sequenceDiagram
 1. **위상 간섭 완화**: 같은 샘플 소스에서 파생된 오디오의 위상 간섭을 시간적으로 분산
 2. **피치 변경 없음**: 음색을 변경하지 않고 자연스러운 사운드 유지
 3. **제한된 오프셋**: 여러 노트가 동시에 재생되어도 설정값을 넘지 않음
-4. **조절 가능**: 개발자 메뉴에서 최대 오프셋 값 조절 가능 (0-20ms)
+4. **조절 가능**: 설정 창에서 최대 오프셋 값 조절 가능 (0-20ms)
 
 ### 제한사항
 
@@ -196,23 +196,16 @@ sequenceDiagram
 
 ## 사용자 설정
 
-### 개발자 메뉴 접근
+설정 창의 Advanced, Playback에 있는 **Piano note spread (ms)**입니다. 누구나 바꾸며 곡에 저장합니다.
 
-테마 버튼을 10번 클릭하여 개발자 메뉴를 열 수 있습니다.
-
-### PITCH OFFSET 컨트롤
-
-- **위치**: 개발자 메뉴 → PITCH OFFSET
-- **범위**: 0-20ms
+- **범위**: 0-20ms의 정수
 - **기본값**: 0ms
-- **단위**: 밀리초 (ms)
 
 ### 권장 설정
 
 - **기본 사용**: 0ms (정확한 onset 유지)
 - **심한 간섭**: 5-10ms
 - **최대 분산**: 10-20ms (코드가 어색해 보일 수 있음)
-- **비활성화**: 0ms
 
 ---
 
@@ -271,51 +264,6 @@ if (keySample.type === 'piano' && this.pitchOffsetMaxMs > 0) {
 }
 ```
 
-### UI 상태 관리
-
-#### uiStore 추가
-
-```typescript
-export interface UIState {
-  // ...
-  pitchOffsetMaxMs: number; // 같은 음계 간섭 방지를 위한 최대 시간 오프셋 (밀리초)
-  // ...
-}
-
-// 액션
-| { type: 'SET_PITCH_OFFSET_MAX_MS'; payload: number }
-
-// 리듀서
-case 'SET_PITCH_OFFSET_MAX_MS': {
-  const nextValue = Number.isFinite(action.payload) 
-    ? Math.max(0, Math.min(20, Math.floor(action.payload))) 
-    : initialState.pitchOffsetMaxMs;
-  return { ...state, pitchOffsetMaxMs: nextValue };
-}
-```
-
-### DeveloperPanel UI
-
-```typescript
-<div className={styles.row}>
-  <span className={styles.label}>PITCH OFFSET</span>
-  <div className={styles.field}>
-    <input
-      className={styles.input}
-      type="number"
-      min={0}
-      max={20}
-      step={1}
-      value={ui.pitchOffsetMaxMs}
-      onChange={handlePitchOffsetChange}
-    />
-    <span className={styles.unit}>ms</span>
-  </div>
-</div>
-```
-
----
-
 ## 성능 고려사항
 
 ### 시간 복잡도
@@ -356,7 +304,7 @@ case 'SET_PITCH_OFFSET_MAX_MS': {
 
 ### 시나리오 4: 오프셋 비활성화
 
-1. PITCH OFFSET을 0ms로 설정
+1. Piano note spread를 0ms로 설정
 2. C4, C5를 동시에 재생
 3. **기대 결과**: 오프셋 없음, 기존과 동일 (피크 발생 가능)
 

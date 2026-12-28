@@ -7,8 +7,8 @@ test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-
 test('explains a refused microphone and shows no level', async ({ page }) => {
   await importQaProject(page);
   await page.getByTitle('File operations').click();
-  await page.getByRole('button', { name: 'Audio settings' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Audio settings' });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
   await dialog.getByRole('button', { name: 'Use microphone' }).click();
   await expect(dialog.getByRole('alert')).toContainText('Microphone access was refused.');
   await expect(dialog.getByRole('meter')).toHaveCount(0);

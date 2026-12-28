@@ -20,7 +20,14 @@ async function run(): Promise<void> {
   const { createInitialProject, getProject, setProject } = await import('../../src/store/projectState');
   const { subscribeToProjectChanges } = await import('../../src/store/projectEvents');
   const { readAudioBufferSize, getLatencyHintSeconds } = await import('../../src/domain/projectSettings');
-  const { setAudioBufferSize } = await import('../../src/store/actions/settingsActions');
+  const settingsActions = await import('../../src/store/actions/settingsActions');
+  const { setAudioBufferSize } = settingsActions;
+  const song = await import('../../src/domain/projectSettings');
+  const { playbackController, SCHEDULE_INTERVAL_MS, SCHEDULE_LAG_FACTOR } = await import('../../src/core/audio/PlaybackController');
+  const { AUTO_LOOKAHEAD } = await import('../../src/core/audio/playbackTimeline');
+  const { AUDIO_BUFFER_CONSTANTS } = await import('../../src/constants/ui');
+  const computer = await import('../../src/utils/computerSettings');
+  const toggles = await import('../../src/utils/debugLogToggles');
   const { detectProjectChanges } = await import('../../src/core/recovery/recoveryChangeDetector');
   const { toRecoveryRecords, fromRecoveryRecords } = await import('../../src/core/recovery/recoveryRecords');
   const devices = await import('../../src/utils/audioDeviceSettings');
@@ -71,6 +78,83 @@ async function run(): Promise<void> {
     const restored = fromRecoveryRecords(structuredClone(toRecoveryRecords(getProject(), 'x', 0))).project;
     assert.equal(readAudioBufferSize(restored), 256);
     assert.equal(readAudioBufferSize(JSON.parse(JSON.stringify(getProject()))), 256);
+  });
+
+  test('playback values are optional and read as the default when missing or invalid', () => {
+    const read = () => [
+      song.readScheduleAheadSeconds(getProject()), song.readAutoScheduleAhead(getProject()), song.readPianoNoteSpreadMs(getProject()),
+    ];
+    for (const settings of [
+      undefined, {}, 'x', { scheduleAheadSeconds: 0.24, pianoNoteSpreadMs: -1 }, { scheduleAheadSeconds: 5.01, pianoNoteSpreadMs: 21 },
+      { scheduleAheadSeconds: '1', autoScheduleAhead: 'false', pianoNoteSpreadMs: 1.5 },
+    ]) {
+      load(settings);
+      assert.deepEqual(read(), [0.75, true, 0], JSON.stringify(settings));
+    }
+    load({ scheduleAheadSeconds: 0.25, autoScheduleAhead: false, pianoNoteSpreadMs: 20 });
+    assert.deepEqual(read(), [0.25, false, 20]);
+    load({ scheduleAheadSeconds: 5 });
+    assert.deepEqual(read(), [5, true, 0]);
+  });
+
+  test('the lower limit covers one late scheduler tick, the largest buffer and the low margin', () => {
+    const smallest = SCHEDULE_INTERVAL_MS * SCHEDULE_LAG_FACTOR / 1000
+      + getLatencyHintSeconds(Math.max(...AUDIO_BUFFER_CONSTANTS.BUFFER_SIZES)) + AUTO_LOOKAHEAD.LOW_REMAINING_SECONDS;
+    assert.ok(song.SCHEDULE_AHEAD_SECONDS.min >= smallest, `${smallest}`);
+    assert.ok(song.SCHEDULE_AHEAD_SECONDS.min - smallest < 0.01, `${smallest}`);
+  });
+
+  test('the scheduler and the piano spread follow the song without the window', () => {
+    const inUse = () => {
+      const health = playbackController.getScheduleHealth();
+      return [health.baseLookaheadSeconds, health.autoEnabled, playbackController.getEngine().getPitchOffsetMaxMs()];
+    };
+    load({ scheduleAheadSeconds: 1.5, autoScheduleAhead: false, pianoNoteSpreadMs: 7 });
+    assert.deepEqual(inUse(), [1.5, false, 7], 'opened');
+    load();
+    assert.deepEqual(inUse(), [0.75, true, 0], 'replaced by a song without the values');
+    settingsActions.setScheduleAheadSeconds(2);
+    settingsActions.setAutoScheduleAhead(false);
+    settingsActions.setPianoNoteSpreadMs(3);
+    assert.deepEqual(inUse(), [2, false, 3], 'changed');
+    const restored = fromRecoveryRecords(structuredClone(toRecoveryRecords(getProject(), 'x', 0))).project;
+    load();
+    setProject(restored);
+    assert.deepEqual(inUse(), [2, false, 3], 'recovered');
+  });
+
+  test('a playback value change keeps other fields, adds no undo step and can be reset', () => {
+    load({ later: 1, audioBufferSize: 256 });
+    const events: string[] = [];
+    const unsubscribe = subscribeToProjectChanges(event => events.push(event.type));
+    settingsActions.setScheduleAheadSeconds(0.75);
+    settingsActions.setScheduleAheadSeconds(0.1);
+    settingsActions.setPianoNoteSpreadMs(2.5);
+    settingsActions.resetPlaybackSettings();
+    assert.deepEqual(events, [], 'unchanged, invalid and nothing to reset');
+    settingsActions.setPianoNoteSpreadMs(5);
+    assert.deepEqual(getProject().settings, { later: 1, audioBufferSize: 256, pianoNoteSpreadMs: 5 });
+    settingsActions.resetPlaybackSettings();
+    unsubscribe();
+    assert.deepEqual(getProject().settings, { later: 1, audioBufferSize: 256 });
+    assert.deepEqual(events, ['settings', 'settings']);
+    assert.equal(getPartLevelHistory().undoStack.length, 0);
+  });
+
+  test('computer values fall back to the default for each invalid value and can be reset', () => {
+    const defaults = {
+      levelMeters: true, timelineOverscan: 0.5, playheadThresholdMs: 10, logDrift: false, logScheduling: false, logLongTasks: false,
+    };
+    for (const raw of [null, '{', 'null', '{"levelMeters":0,"timelineOverscan":3,"playheadThresholdMs":-1,"logDrift":"yes"}']) {
+      assert.deepEqual(computer.parseComputerSettings(raw), defaults, String(raw));
+    }
+    computer.updateComputerSettings({ levelMeters: false, timelineOverscan: 2, logScheduling: true });
+    const stored = () => computer.parseComputerSettings(store.get(computer.COMPUTER_SETTINGS_KEY) ?? null);
+    assert.deepEqual(stored(), { ...defaults, levelMeters: false, timelineOverscan: 2, logScheduling: true });
+    assert.equal(toggles.getScheduleLogEnabled(), true);
+    computer.resetComputerSettings();
+    assert.deepEqual(stored(), defaults);
+    assert.equal(toggles.getScheduleLogEnabled(), false);
   });
 
   test('device settings fall back to the default for each invalid value', () => {

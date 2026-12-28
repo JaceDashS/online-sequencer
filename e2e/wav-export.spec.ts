@@ -64,6 +64,12 @@ test('the tail follows the effects and is limited', async ({ page }) => {
   expect(result.endlessLast).toBeLessThan(1e-4);
 });
 
+test("the song's piano note spread is used", async ({ page }) => {
+  const { first } = await call(page, 'pianoSpread');
+  expect(first).toBeGreaterThanOrEqual(0.5);
+  expect(first).toBeLessThan(0.53);
+});
+
 test('16 and 24 bit files, the peak report and dither', async ({ page }) => {
   const result = await call(page, 'formats');
   expect(result.clippedDb).toBeCloseTo(result.expectedDb, 2);

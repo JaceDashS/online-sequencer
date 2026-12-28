@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import styles from './LevelMeter.module.css';
 import { audioLevelStore } from '../../utils/audioLevelStore';
 import { getPartyTimeFakeLevel, subscribePartyTime, isPartyTimeEnabled } from '../../utils/partyTime';
-import { useUIStateOnly } from '../../store/uiStore';
+import { useComputerSettings } from '../../utils/computerSettings';
 import { countActiveBars } from './levelMeterBars';
 import { createMeterPainter, type MeterPainter } from './levelMeterCanvas';
 
@@ -12,7 +12,7 @@ interface LevelMeterProps {
 }
 
 const LevelMeter: React.FC<LevelMeterProps> = ({ trackId, channel = 'left' }) => {
-  const ui = useUIStateOnly();
+  const { levelMeters } = useComputerSettings();
   // 레벨은 초당 30번 바뀌므로 React 상태를 거치지 않고 캔버스에 바로 그린다.
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const painterRef = useRef<MeterPainter | null>(null);
@@ -29,10 +29,10 @@ const LevelMeter: React.FC<LevelMeterProps> = ({ trackId, channel = 'left' }) =>
       painter.dispose();
       painterRef.current = null;
     };
-  }, [ui.levelMeterEnabled]);
+  }, [levelMeters]);
 
   useEffect(() => {
-    if (!ui.levelMeterEnabled) {
+    if (!levelMeters) {
       return;
     }
 
@@ -88,9 +88,9 @@ const LevelMeter: React.FC<LevelMeterProps> = ({ trackId, channel = 'left' }) =>
       unsubscribePartyTime();
       lastLevelUpdateRef.current = 0;
     };
-  }, [trackId, channel, isPartyTimeMode, ui.levelMeterEnabled]);
+  }, [trackId, channel, isPartyTimeMode, levelMeters]);
 
-  if (!ui.levelMeterEnabled) {
+  if (!levelMeters) {
     return null;
   }
 

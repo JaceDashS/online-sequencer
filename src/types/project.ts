@@ -99,8 +99,14 @@ export interface AudioClip {
 }
 
 export interface ProjectSettings {
-  /** 협업에서 공유하지 않습니다. */
+  /** 아래 필드는 협업에서 공유하지 않습니다. */
   audioBufferSize?: number;
+  /** 소리를 미리 예약하는 시간 (초) */
+  scheduleAheadSeconds?: number;
+  /** 예약 잔량이 부족하면 위 시간을 자동으로 늘릴지 */
+  autoScheduleAhead?: boolean;
+  /** 같은 음이름의 피아노 음을 늦추는 시간 (ms) */
+  pianoNoteSpreadMs?: number;
   [key: string]: unknown;
 }
 

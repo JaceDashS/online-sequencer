@@ -31,7 +31,7 @@
 ## 알고리즘
 
 ### Lookahead 윈도우
-기본 0.75초 앞의 노트를 미리 스케줄링합니다. 개발자 패널에서 0~5초 범위로 조절할 수 있습니다 (`PlaybackController.setScheduleLookaheadSeconds`).
+기본 0.75초 앞의 노트를 미리 스케줄링합니다. [설정 창](../audio/80-audio-settings.md#smallest-schedule-ahead-time)의 Advanced에서 0.25~5초 범위로 조절하며 곡에 저장합니다 (`PlaybackController.setScheduleLookaheadSeconds`).
 
 ### 업데이트 간격
 50ms마다 lookahead 윈도우를 갱신합니다.
@@ -79,7 +79,6 @@ graph LR
 ## 코드 구조
 
 ```typescript
-const DEFAULT_SCHEDULE_LOOKAHEAD_SECONDS = 0.75; // 개발자 패널에서 0~5초로 변경 가능
 const SCHEDULE_INTERVAL_MS = 50;
 
 private scheduleLookahead(): void {
@@ -157,11 +156,11 @@ sequenceDiagram
 | 증가 단위 | 0.25초 |
 | 상한 | 실제 적용 lookahead 2초. 수동 설정이 2초 이상이면 더 늘리지 않음 |
 | 간격 | 증가 후 2초 동안은 다시 늘리지 않음 (한 번의 렉으로 여러 단계가 오르지 않도록) |
-| 유지 | 늘린 값은 페이지를 닫거나 개발자 패널에서 RESET할 때까지 유지 |
+| 유지 | 늘린 값은 페이지를 닫거나 설정 창의 Clear counts를 누르거나 자동 증가를 끌 때까지 유지 |
 | 제외 | 재생 시작·seek 직후 첫 예약(잔량 0이 정상)은 세지 않음 |
 | 로그 | `lookahead_auto_increase` |
 
-개발자 패널에서 `AUTO LOOKAHEAD`(ON/OFF), `EFFECTIVE`(적용 중인 값과 자동 증가분), `LOW / EMPTY`(잔량 부족·고갈 횟수, 최소 잔량), `RESET`을 확인·조작할 수 있습니다.
+설정 창의 Advanced에서 자동 증가를 켜고 끄며(곡에 저장), 적용 중인 값과 자동 증가분, 잔량 부족·고갈 횟수를 보고 Clear counts로 지웁니다.
 
 검증: 모의 환경 브라우저에서 재생 중 900ms 메인 스레드 정지를 3회 주입했을 때, 첫 고갈(최소 잔량 -202ms) 뒤 0.75초→1.00초로 한 번 늘었고 이후 정지에서는 고갈이 없었습니다. 실제 장치·청취 확인은 하지 않았습니다.
 

@@ -42,14 +42,14 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-const dialog = (page: Page) => page.getByRole('dialog', { name: 'Audio settings' });
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'Settings', exact: true });
 const bufferSelect = (page: Page) => dialog(page).getByLabel('Buffer size');
 const lastHint = (page: Page) => page.evaluate(() => (window as unknown as AudioWindow).latencyHints.at(-1));
 const micStates = (page: Page) => page.evaluate(() => (window as unknown as AudioWindow).micTracks.map(track => track.readyState));
 
 async function openFromFileMenu(page: Page): Promise<void> {
   await page.getByTitle('File operations').click();
-  await page.getByRole('button', { name: 'Audio settings' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(dialog(page)).toBeVisible();
 }
 
@@ -98,21 +98,21 @@ test('works with the keyboard and is reachable from the MIDI menu', async ({ pag
   const file = page.getByTitle('File operations');
   await file.focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Audio settings' }).press('Enter');
+  await page.getByRole('button', { name: 'Settings', exact: true }).press('Enter');
   await expect(dialog(page)).toBeVisible();
   // 포커스는 창 안을 돌고, 뒤의 단축키는 듣지 않는다.
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => document.activeElement?.closest('[role=dialog]') !== null)).toBe(true);
   }
-  await dialog(page).getByRole('button', { name: 'Close audio settings' }).focus();
+  await dialog(page).getByRole('button', { name: 'Close settings' }).focus();
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toHaveCount(0);
   await expect(file).toBeFocused();
 
   const midi = page.locator('[data-midi-status]');
   await midi.click();
-  await page.getByRole('dialog', { name: 'MIDI input' }).getByRole('button', { name: 'Audio settings' }).click();
+  await page.getByRole('dialog', { name: 'MIDI input' }).getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page).getByTestId('midi-input-status')).toHaveText('MIDI connected: Fake Keys');
   await dialog(page).getByRole('button', { name: 'Open MIDI input' }).click();

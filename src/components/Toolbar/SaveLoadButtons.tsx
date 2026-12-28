@@ -1050,7 +1050,7 @@ const SaveLoadButtons: React.FC<SaveLoadButtonsProps> = ({
                   <circle cx="15" cy="7" r="2" />
                   <circle cx="9" cy="17" r="2" />
                 </svg>
-                <span>Audio settings</span>
+                <span>Settings</span>
               </button>
             </div>
           </div>

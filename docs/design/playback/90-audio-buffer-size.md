@@ -10,7 +10,7 @@
 
 ## 개요
 
-버퍼 사이즈는 `AudioContext`를 만들 때 전달하는 `latencyHint` 선호값이다. 모든 사용자가 [Audio Settings](../audio/80-audio-settings.md) 창에서 바꾸며 곡에 저장한다.
+버퍼 사이즈는 `AudioContext`를 만들 때 전달하는 `latencyHint` 선호값이다. 모든 사용자가 [Settings](../audio/80-audio-settings.md) 창에서 바꾸며 곡에 저장한다.
 
 **주의**: 이 설정은 Web Audio의 실제 렌더링 버퍼 크기를 바꾸지 않는다. Web Audio는 고정 128-frame render quantum을 쓰며, 브라우저는 `latencyHint`를 따르지 않을 수 있다. 실제 지연은 `baseLatency`/`outputLatency`로 확인한다. 버퍼를 키워도 메인 스레드 렉으로 노트가 늦게 예약되는 문제는 해결되지 않으며, 이 문제는 [오디오 앵커](../../benchmarks/10-audio-playback-timing.md)로 해결했다.
 
@@ -49,7 +49,6 @@
 - `src/constants/ui.ts`: 지원 값, 기본값, 틱 간격
 - `src/domain/projectSettings.ts`: 저장 값 읽기와 `latencyHint` 계산
 - `src/components/AudioSettings/AudioSettingsDialog.tsx`: 설정 창
-- `src/components/Inspector/DeveloperPanel.tsx`: 같은 값을 바꾸는 `LATENCY HINT`와 `ACTUAL` 표시
 - `src/components/Toolbar/TransportControls.tsx`: 컨텍스트 재생성 시점
 - `src/core/audio/AudioEngine.ts`: `latencyHint` 적용과 재생성
 
@@ -63,6 +62,6 @@
 
 ## 관련 문서
 
-- [Audio Settings](../audio/80-audio-settings.md)
+- [Settings](../audio/80-audio-settings.md)
 - [워커 기반 재생 클록](30-worker-playback-clock.md)
 - [오디오 재생 타이밍 분석](../../benchmarks/10-audio-playback-timing.md)

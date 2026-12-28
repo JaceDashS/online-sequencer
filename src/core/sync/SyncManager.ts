@@ -5,7 +5,7 @@
  */
 
 import { applyNotePatch, type NoteSplice } from '../../store/history/replayNotes';
-import { readSettings } from '../../domain/projectSettings';
+import { LOCAL_SETTING_KEYS, readSettings } from '../../domain/projectSettings';
 import { showWarning } from '../../utils/toastStore';
 import { CollaborationManager } from './CollaborationManager';
 import { ConflictResolver } from './ConflictResolver';
@@ -359,10 +359,12 @@ export class SyncManager {
       const localTodos = this.hasHostBaseline ? getProject().todos : undefined;
       delete project.todos;
       if (localTodos) project.todos = localTodos;
-      const ownBufferSize = readSettings(getProject()).audioBufferSize;
+      const own = readSettings(getProject());
       const settings = { ...readSettings(project) };
-      delete settings.audioBufferSize;
-      if (ownBufferSize !== undefined) settings.audioBufferSize = ownBufferSize;
+      for (const key of LOCAL_SETTING_KEYS) {
+        delete settings[key];
+        if (own[key] !== undefined) Object.assign(settings, { [key]: own[key] });
+      }
       project.settings = settings;
       setProject(project);
       this.hasHostBaseline = true;
@@ -1234,8 +1236,10 @@ export class SyncManager {
     delete serialized.todos;
     delete serialized.exportRangeMeasureStart;
     delete serialized.exportRangeMeasureEnd;
-    // 버퍼 크기는 각자의 것이다.
-    if (this.isSerializableRecord(serialized.settings)) delete serialized.settings.audioBufferSize;
+    // 재생 설정은 각자의 것이다.
+    if (this.isSerializableRecord(serialized.settings)) {
+      for (const key of LOCAL_SETTING_KEYS) delete serialized.settings[key];
+    }
     if (Array.isArray(serialized.tracks)) {
       for (const track of serialized.tracks) {
         if (!this.isSerializableRecord(track)) continue;

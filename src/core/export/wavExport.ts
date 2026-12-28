@@ -9,6 +9,7 @@ import {
   RANGE_END_FADE_SECONDS, TAIL_CUT_FADE_SECONDS, TAIL_FLOOR, type RenderBlock,
 } from '../../domain/audio/exportPlan';
 import { clipStartSeconds } from '../../domain/audio/audioClips';
+import { readPianoNoteSpreadMs } from '../../domain/projectSettings';
 import { ditherNoise, encodePcm16Dithered, encodePcm24, readWavFormat, readWavFrames, wavHeader, type WavFormat } from '../../domain/audio/wav';
 import { songRangeSeconds, type SongRange } from '../../domain/songRange';
 import type { Project } from '../../types/project';
@@ -31,7 +32,6 @@ export interface WavExportOptions {
 
 export interface WavExportDeps {
   getSound: (soundId: string) => Promise<Blob | null>;
-  pitchOffsetMaxMs?: number;
   /** 테스트에서 블록 경계를 바꿉니다. */
   blockSeconds?: number;
   signal?: AbortSignal;
@@ -149,7 +149,8 @@ export async function exportWav(project: Project, options: WavExportOptions, dep
     throw new WavExportError('This is too long for a WAV file (4 GB at most). Export a shorter range or use 16 bit.');
   }
 
-  const pitchSpread = (deps.pitchOffsetMaxMs ?? 0) / 1000;
+  const spreadMs = readPianoNoteSpreadMs(project);
+  const pitchSpread = spreadMs / 1000;
   const spans = events.map(event => ({
     start: event.startTime - start,
     end: event.startTime + event.duration + release(event) + pitchSpread - start,
@@ -163,7 +164,7 @@ export async function exportWav(project: Project, options: WavExportOptions, dep
     const length = to - origin;
     const context = new OfflineAudioContext(2, length, sampleRate);
     const engine = new AudioEngine({ createContext: () => context, samplesFrom: loader });
-    engine.setPitchOffsetMaxMs(deps.pitchOffsetMaxMs ?? 0);
+    engine.setPitchOffsetMaxMs(spreadMs);
     engine.setTiming(bpm, timeSignature);
     engine.updateMasterVolume(project.masterVolume ?? 1);
     engine.updateMasterPan(project.masterPan ?? 0);

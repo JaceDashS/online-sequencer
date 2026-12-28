@@ -1,20 +1,12 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import styles from './ThemeToggle.module.css';
-import { useUIState } from '../../store/uiStore';
 import { applyTheme, getStoredTheme } from '../../utils/theme';
 
 const ThemeToggle: React.FC = () => {
-  const ui = useUIState();
   // 첫 적용은 main.tsx에서 한다. 여기서는 저장된 값을 읽어 버튼 상태만 맞춘다.
   const [isDark, setIsDark] = useState(() => getStoredTheme() === 'dark');
-  const devClickCountRef = useRef(0);
 
   const toggleTheme = () => {
-    devClickCountRef.current += 1;
-    if (devClickCountRef.current >= 10) {
-      ui.toggleDevMode();
-      devClickCountRef.current = 0;
-    }
     const newTheme = isDark ? 'light' : 'dark';
     setIsDark(!isDark);
     applyTheme(newTheme, { persist: true });

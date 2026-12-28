@@ -45,8 +45,8 @@ const endTimeSec = startTime + endPx / pixelsPerSecond;
 
 ### 오버스캔 배율
 
-- 기본값: 1.0배 (뷰포트 너비만큼 추가 렌더링)
-- 범위: 0-2배 (개발자 패널에서 조정 가능)
+- 기본값: 0.5배 (뷰포트 너비의 절반을 추가 렌더링)
+- 범위: 0-2배 ([설정 창](../audio/80-audio-settings.md)의 Timeline drawn off screen, 이 컴퓨터에 저장)
 - 목적: 스크롤 시 부드러운 전환을 위해 화면 밖 영역도 미리 렌더링
 
 ### 가시 범위 다이어그램
@@ -104,7 +104,7 @@ graph LR
 
 ### 구독 토글
 
-- `SUB PROJ [ON|OFF]`: 프로젝트 변경 구독 토글 (개발자 패널)
+- 설정 창의 Administrator에 있는 Timeline follows song changes (기본 켜기, 저장하지 않음)
 - 끄면 노트/클립/트랙 변경이 타임라인에 반영되지 않을 수 있음
 - 성능 실험 목적으로 사용 가능
 
@@ -155,10 +155,10 @@ subscribeProjectChanges((event) => {
 
 ## 설정
 
-### 개발자 패널 설정
+### 설정 창
 
-- **OVERSCAN (x)**: 타임라인 렌더링 오버스캔 배율 (0-2배, 0.05배 단위)
-- **SUB PROJ [ON|OFF]**: 프로젝트 변경 구독 토글
+- **Timeline drawn off screen (× width)**: 타임라인 렌더링 오버스캔 배율 (0-2배)
+- **Timeline follows song changes**: 프로젝트 변경 구독 (관리자)
 
 ---
 

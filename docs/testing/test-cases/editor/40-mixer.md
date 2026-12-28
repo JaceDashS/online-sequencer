@@ -206,8 +206,8 @@
 
 ## Level Meter Switch
 
-- Input: 관리자 세션과 재생 중인 프로젝트
-- Steps: 개발자 패널의 METER를 끄고 레벨을 바꾼 뒤 켠다.
+- Input: 재생 중인 프로젝트
+- Steps: 설정 창 Advanced의 Level meters를 끄고 레벨을 바꾼 뒤 켠다.
 - Result: 끄면 미터가 사라지고 분석기를 읽지 않는다. 켜면 현재 레벨이 보인다.
 - Test: [e2e/mixer-meters.spec.ts](../../../../e2e/mixer-meters.spec.ts) — the meter switch removes and restores the meters during playback
 - Design: [Mixer](../../../design/editor/40-mixer.md#level-meters)

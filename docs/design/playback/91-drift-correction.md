@@ -73,7 +73,7 @@ graph TD
 
 ## 파라미터
 
-- 기본 임계값: 20ms (개발자 패널에서 조절 가능)
+- 기본 임계값: 10ms ([설정 창](../audio/80-audio-settings.md)의 Playhead correction threshold에서 0~500ms, 이 컴퓨터에 저장)
 - 보정 비율: 12% (small), 35% (medium)
 - 로그 스로틀: 250ms당 1회
 

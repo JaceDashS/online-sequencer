@@ -111,7 +111,7 @@ const MidiInputControl: React.FC = () => {
               setAudioSettingsOpen(true);
             }}
           >
-            Audio settings
+            Settings
           </button>
         </div>
       )}

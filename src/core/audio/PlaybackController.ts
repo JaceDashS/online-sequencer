@@ -30,6 +30,12 @@ import {
 } from './playbackTimeline';
 import { getMeasureTicks, readSongRange, songRangeSeconds } from '../../domain/songRange';
 import { getCompiledTempoMap } from '../../domain/timing/timingCache';
+import {
+  readAutoScheduleAhead,
+  readPianoNoteSpreadMs,
+  readScheduleAheadSeconds,
+  SCHEDULE_AHEAD_SECONDS,
+} from '../../domain/projectSettings';
 import { getPpqn } from '../../domain/timing/timingUtils';
 
 export interface ScheduleHealth {
@@ -49,11 +55,10 @@ export interface ScheduleHealth {
   minRemainingSeconds: number | null;
 }
 
-const DEFAULT_SCHEDULE_LOOKAHEAD_SECONDS = 0.75;
-const SCHEDULE_INTERVAL_MS = 50;
+export const SCHEDULE_INTERVAL_MS = 50;
 const STARTUP_LEAD_SECONDS = 0.075;
 const SCHEDULE_SPIKE_MS = 8;
-const SCHEDULE_LAG_FACTOR = 2.2;
+export const SCHEDULE_LAG_FACTOR = 2.2;
 const LOOKAHEAD_DEPLETION_SECONDS = 0.05;
 const LARGE_BATCH_COUNT = 1000;
 const LOG_THROTTLE_MS = 1000;
@@ -220,7 +225,7 @@ export class PlaybackController {
     this.minRemainingSeconds = null;
   }
 
-  /** 예약 상태 측정값 (개발자 패널 표시용) */
+  /** 예약 상태 측정값 (설정 창 표시용) */
   getScheduleHealth(): ScheduleHealth {
     return {
       baseLookaheadSeconds: this.scheduleLookaheadSeconds,
@@ -245,7 +250,7 @@ export class PlaybackController {
   private haltListeners = new Set<() => void>();
   private recordingOverlay: MidiPart | null = null;
   private recordingSilence: ClipSilence | null = null;
-  private scheduleLookaheadSeconds = DEFAULT_SCHEDULE_LOOKAHEAD_SECONDS;
+  private scheduleLookaheadSeconds: number = SCHEDULE_AHEAD_SECONDS.default;
   private autoLookaheadEnabled = true;
   private autoLookahead: AutoLookaheadState = INITIAL_AUTO_LOOKAHEAD;
   private lowCount = 0;
@@ -289,7 +294,9 @@ export class PlaybackController {
 
     // 프로젝트 변경을 구독하여 BPM/time signature 변경 시 타이밍 업데이트
     subscribeToProjectChanges((event) => {
-      // Todo와 곡 설정은 예약한 소리에 영향이 없다.
+      // 곡을 열거나 바꾸면, 또는 값을 고치면 그 곡의 재생 설정을 쓴다.
+      if (event.type === 'settings' || event.type === 'replace') this.applySongSettings(getProject());
+      // Todo와 곡 설정은 이미 예약한 소리에 영향이 없다.
       if (event.type === 'todos' || event.type === 'settings') return;
       bumpProjectRevision();
       const project = getProject();
@@ -373,6 +380,13 @@ export class PlaybackController {
     const project = getProject();
     this.clickTimingKey = getClickTimingKey(project);
     this.applyTiming(project);
+    this.applySongSettings(project);
+  }
+
+  private applySongSettings(project: Project): void {
+    this.setScheduleLookaheadSeconds(readScheduleAheadSeconds(project));
+    this.setAutoLookaheadEnabled(readAutoScheduleAhead(project));
+    this.engine.setPitchOffsetMaxMs(readPianoNoteSpreadMs(project));
   }
 
   /** 딜레이(첫 템포 기준)와 메트로놈(템포맵 전체)에 타이밍을 적용합니다 */

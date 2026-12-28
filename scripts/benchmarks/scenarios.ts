@@ -3,7 +3,7 @@ import { trackHeader } from '../../e2e/fixtures/sequencer';
 import { createSignalingFixture } from '../../e2e/fixtures/signaling';
 import {
   collectedMetrics, hideAndReturn, installProbe, launch, loadApp, measure, openMetrics, openPage,
-  openProject, performanceMetrics, play, signInAdmin, sleep, stopButton, stopToStart, writeProject,
+  openProject, performanceMetrics, play, sleep, stopButton, stopToStart, writeProject,
   type LaunchOptions, type Session,
 } from './harness';
 import { appOrigin } from '../../e2e/fixtures/origins';
@@ -52,15 +52,16 @@ export function runLoad(options: RunOptions, meters?: MeterMode): Promise<RunRes
   return withSession(options, async (session) => {
     const page = await openPage(session);
     const cdp = await openMetrics(page);
-    if (meters) await signInAdmin(page);
     const prepared = await prepare(page, options.project);
     // 믹서를 숨기면 레벨 미터 구독이 모두 사라져 분석기 읽기 루프가 멈춘다.
     if (meters === 'hidden') await page.getByTitle('Hide Mixer', { exact: true }).click();
-    // 개발자 패널의 스위치는 믹서를 그대로 두고 미터만 끈다.
+    // 설정 창의 Level meters는 믹서를 그대로 두고 미터만 끈다.
     if (meters === 'off') {
-      const toggle = page.getByText('METER', { exact: true }).locator('..').getByRole('button');
-      await toggle.click();
-      await toggle.filter({ hasText: '[OFF]' }).waitFor();
+      await page.getByTitle('File operations').click();
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+      await page.getByRole('checkbox', { name: 'Level meters' }).uncheck();
+      await page.getByRole('button', { name: 'Close settings' }).click();
     }
     const loaded = await collectedMetrics(cdp);
 

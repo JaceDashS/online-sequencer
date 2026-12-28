@@ -5,6 +5,8 @@ import modalStyles from '../Toolbar/SaveLoadButtons.module.css';
 import DeviceSelect from './DeviceSelect';
 import InputDeviceSection from './InputDeviceSection';
 import MidiInputSection from './MidiInputSection';
+import AdvancedSettings from './AdvancedSettings';
+import AdministratorSettings from './AdministratorSettings';
 import { AUDIO_BUFFER_CONSTANTS } from '../../constants/ui';
 import { playbackController } from '../../core/audio/PlaybackController';
 import { refreshOutputDevice, supportsOutputSelection } from '../../core/audio/outputDevice';
@@ -93,13 +95,13 @@ const AudioSettingsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => 
         className={styles.panel}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="audio-settings-title"
+        aria-labelledby="settings-title"
         tabIndex={-1}
         onClick={event => event.stopPropagation()}
       >
         <div className={`${modalStyles.modalHeader} ${styles.header}`}>
-          <h3 id="audio-settings-title">Audio settings</h3>
-          <button type="button" className={styles.close} aria-label="Close audio settings" onClick={onClose}>×</button>
+          <h3 id="settings-title">Settings</h3>
+          <button type="button" className={styles.close} aria-label="Close settings" onClick={onClose}>×</button>
         </div>
         <div className={styles.body}>
           <section className={styles.section}>
@@ -171,6 +173,9 @@ const AudioSettingsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => 
             </p>
             <p className={modalStyles.modalHint}>Raise it if recordings sound late, lower it if they sound early.</p>
           </form>
+
+          <AdvancedSettings />
+          <AdministratorSettings />
         </div>
       </div>
     </div>,

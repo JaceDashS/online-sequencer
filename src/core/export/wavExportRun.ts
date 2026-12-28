@@ -4,7 +4,6 @@
  */
 import { createProjectSnapshot } from '../../store/projectState';
 import { showError, showSuccess, showWarning } from '../../utils/toastStore';
-import { playbackAudioEngine } from '../audio/playbackAudioEngine';
 import { getSound, holdSounds } from '../sounds/soundStore';
 import { exportWav, WavExportError, type WavExportOptions } from './wavExport';
 
@@ -50,7 +49,6 @@ export async function runWavExport(
   try {
     const result = await exportWav(createProjectSnapshot(), options, {
       getSound,
-      pitchOffsetMaxMs: playbackAudioEngine.getPitchOffsetMaxMs(),
       signal: controller.signal,
       onProgress: fraction => {
         if (!controller.signal.aborted) publish({ fileName, fraction, cancel });
