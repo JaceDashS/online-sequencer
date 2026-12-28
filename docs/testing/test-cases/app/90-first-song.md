@@ -66,12 +66,12 @@
 - Result: The instrument selector is fully visible.
 - Test: `e2e/first-song.spec.ts`, "a new track shows its instrument selector at the default height".
 
-## Bottom Bar With Ten Tracks
+## Full Height With Ten Tracks
 
 - Input: Ten tracks.
 - Steps: Scroll the lanes to the end.
-- Result: The bottom bar never covers the track list and the last track is fully above it.
-- Test: `e2e/first-song.spec.ts`, "the bottom buttons never cover the track list".
+- Result: The track list and the mixer reach the bottom of the window and the last track is fully visible.
+- Test: `e2e/first-song.spec.ts`, "the track list uses its full height with many tracks".
 
 ## Shortcut Window
 

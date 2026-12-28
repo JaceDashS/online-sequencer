@@ -7,6 +7,7 @@ import InputDeviceSection from './InputDeviceSection';
 import MidiInputSection from './MidiInputSection';
 import AdvancedSettings from './AdvancedSettings';
 import AdministratorSettings from './AdministratorSettings';
+import SettingsFooter from './SettingsFooter';
 import { AUDIO_BUFFER_CONSTANTS } from '../../constants/ui';
 import { playbackController } from '../../core/audio/PlaybackController';
 import { refreshOutputDevice, supportsOutputSelection } from '../../core/audio/outputDevice';
@@ -21,7 +22,7 @@ import {
 import { getPlaybackRunning } from '../../utils/playbackTimeStore';
 import { getAutomaticRecordingOffsetMs } from '../../utils/recordingOffset';
 
-const FOCUSABLE = 'button:not(:disabled), select:not(:disabled), input:not(:disabled)';
+const FOCUSABLE = 'button:not(:disabled), select:not(:disabled), input:not(:disabled), a[href]';
 
 const readEngine = () => {
   const engine = playbackController.getEngine();
@@ -177,6 +178,7 @@ const AudioSettingsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           <AdvancedSettings />
           <AdministratorSettings />
         </div>
+        <SettingsFooter />
       </div>
     </div>,
     document.body,

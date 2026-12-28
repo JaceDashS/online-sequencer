@@ -137,23 +137,6 @@
   overflow: hidden;
 }
 
-.bottomLeftBar {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
-}
-
-.versionLabel {
-  font-size: 11px;
-  color: var(--text-quaternary);
-  user-select: none;
-  pointer-events: none;
-  transition: color 0.3s ease;
-}
-
 .audioLoadingOverlay {
   position: fixed;
   inset: 0;

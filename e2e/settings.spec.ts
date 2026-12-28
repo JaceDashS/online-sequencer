@@ -1,6 +1,7 @@
 /** 설정 창의 Advanced와 Administrator 항목입니다. */
 import { readFile } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
+import { APP_VERSION } from '../src/constants/app';
 import { routeSession } from './fixtures/session';
 import { importQaProject, test } from './fixtures/sequencer';
 
@@ -167,4 +168,63 @@ test('the longer window is usable with the keyboard at 1121x700', async ({ conte
     'Level meters', 'Playhead drift', 'Reset advanced to defaults', 'Timeline follows song changes', 'Close settings'];
   const positions = order.map(label => names.findIndex(name => name.startsWith(label)));
   expect(positions.every((position, index) => position >= 0 && (index === 0 || position > positions[index - 1])), names.join(' | ')).toBe(true);
+});
+
+const feedback = (page: Page) => page.getByRole('dialog', { name: 'Feedback', exact: true });
+
+test('the Settings footer shows the version and About Developer, and the main screen does not', async ({ page }) => {
+  await importQaProject(page);
+  await expect(page.getByRole('link', { name: 'About Developer' })).toHaveCount(0);
+  await expect(page.getByTitle('Send feedback')).toHaveCount(0);
+  await expect(page.getByText(`v${APP_VERSION}`, { exact: true })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 1121, height: 700 });
+  await openSettings(page);
+  const about = dialog(page).getByRole('link', { name: 'About Developer' });
+  const send = dialog(page).getByRole('button', { name: 'Feedback', exact: true });
+  await expect(dialog(page).getByText(`v${APP_VERSION}`, { exact: true })).toBeInViewport();
+  await expect(about).toHaveAttribute('href', /\/about$/);
+  await expect(about).toHaveAttribute('target', '_blank');
+  await expect(about).toHaveAttribute('rel', 'noopener noreferrer');
+  await advanced(page).click();
+  await expect(about).toBeInViewport({ ratio: 1 });
+  await expect(send).toBeInViewport({ ratio: 1 });
+
+  // Tab은 창 안을 돌며 바닥 줄의 두 항목을 지난다.
+  await dialog(page).getByRole('button', { name: 'Close settings' }).focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(send).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(about).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(dialog(page).getByRole('button', { name: 'Close settings' })).toBeFocused();
+});
+
+test('Feedback closes Settings, takes the keyboard and gives it back to the editor', async ({ page }) => {
+  await importQaProject(page);
+  await openSettings(page);
+  await dialog(page).getByRole('button', { name: 'Feedback', exact: true }).press('Enter');
+  await expect(dialog(page)).toHaveCount(0);
+  const text = feedback(page).getByRole('textbox', { name: /Feedback/ });
+  await expect(text).toBeFocused();
+  await page.keyboard.type('a b');
+  await expect(text).toHaveValue('a b');
+  await page.keyboard.press('Shift+Tab');
+  await expect(feedback(page).getByLabel(/Password/)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(text).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(feedback(page)).toHaveCount(0);
+  await expect(dialog(page)).toHaveCount(0);
+  // 단축키 목록을 여는 키가 다시 듣는다.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('?');
+  await expect(page.getByRole('dialog', { name: /shortcut/i })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // 보내지 않은 글은 지금처럼 남지 않는다.
+  await openSettings(page);
+  await dialog(page).getByRole('button', { name: 'Feedback', exact: true }).click();
+  await expect(text).toHaveValue('');
 });

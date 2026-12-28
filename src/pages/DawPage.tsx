@@ -7,7 +7,6 @@ import MeasureRuler from '../components/EventDisplay/MeasureRuler';
 import EventDisplay from '../components/EventDisplay/EventDisplay';
 import Inspector from '../components/Inspector/Inspector';
 import Mixer from '../components/Mixer/Mixer';
-import FloatingButton from '../components/Floating/FloatingButton';
 import { getProject, subscribeToProjectChanges, subscribeToTrackChanges, setProject } from '../store/projectStore';
 import { editBpm, editTimeSignature } from '../store/actions/userEdits';
 import { subscribeToMidiPartChanges, subscribeToMidiNoteChanges } from '../store/projectEvents';
@@ -19,7 +18,6 @@ import { usePruneStaleSelection } from '../hooks/usePruneStaleSelection';
 import { usePublishLocation } from '../hooks/usePresence';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { UI_CONSTANTS } from '../constants/ui';
-import { APP_VERSION } from '../constants/app';
 import { getBpm, getTimeSignature } from '../utils/midiTickUtils';
 import { cleanupAllResources } from '../utils/resourceCleanup';
 import { checkAndUpdatePartyTime } from '../utils/partyTime';
@@ -209,13 +207,6 @@ const DawPage: React.FC = () => {
 
   usePruneStaleSelection();
 
-  const bottomBar = (
-    <div className={styles.bottomLeftBar} data-bottom-bar>
-      <span className={styles.versionLabel}>v{APP_VERSION}</span>
-      <FloatingButton />
-    </div>
-  );
-
   return (
     <div className={styles.dawContainer} style={{ '--tracklist-width': `${ui.trackListWidth}px` } as React.CSSProperties}>
       <Toolbar 
@@ -244,7 +235,7 @@ const DawPage: React.FC = () => {
                 sliderValue={ui.trackHeightSliderValue}
                 onSliderValueChange={ui.setTrackHeightSliderValue}
               />
-              {/* 트랙 목록은 남는 높이 안에서만 그려, 아래의 버튼 줄과 겹치지 않는다. */}
+              {/* 트랙 목록은 높이 슬라이더 아래의 남는 높이 안에서만 그린다. */}
               <div className={styles.trackViewport}>
                 <TrackList 
                   ref={trackListRef}
@@ -254,7 +245,6 @@ const DawPage: React.FC = () => {
                   defaultTrackHeight={ui.trackHeightSliderValue}
                 />
               </div>
-              {bottomBar}
             </div>
             <div 
               className={styles.trackListResizeHandle}
@@ -319,7 +309,6 @@ const DawPage: React.FC = () => {
         </div>
         )}
       </div>
-      {!ui.showTrackList && bottomBar}
       <RecoveryDialog />
       {isAudioLoading && (
         <div className={styles.audioLoadingOverlay}>

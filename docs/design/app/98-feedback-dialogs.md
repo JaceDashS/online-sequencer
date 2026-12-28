@@ -1,8 +1,8 @@
 # Feedback Dialog Design
 
-- Input: Feedback button activation, draft text, current session, optional guest password and motion preference.
+- Input: Feedback button activation in the Settings footer, draft text, current session, optional guest password and motion preference.
 - Output: An in app composer, a public comment confirmation or a retryable error.
-- Code: src/components/Floating/FeedbackModal.tsx, src/components/Floating/FeedbackModal.module.css.
+- Code: src/components/Floating/FeedbackModal.tsx, src/components/Floating/FeedbackModal.module.css, src/components/AudioSettings/AudioSettingsHost.tsx. Opening from Settings is described in [Settings Design](../audio/80-audio-settings.md#footer).
 
 The existing FeedbackModal and submitSequencerFeedback remain in use. The backdrop fades in and the panel rises and scales into place over 220 ms. CSS disables both animations when reduced motion is requested.
 
@@ -18,7 +18,7 @@ The existing FeedbackModal and submitSequencerFeedback remain in use. The backdr
 
 ```mermaid
 flowchart LR
-    A["Feedback button"] --> B["In app composer"]
+    A["Feedback in Settings"] --> B["In app composer"]
     B --> C["Existing session transport"]
     C --> D["Public comments API"]
     D --> E["Confirmation or retryable error"]

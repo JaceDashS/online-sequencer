@@ -185,3 +185,17 @@
 - Steps: 다른 곡을 연다.
 - Result: 타임라인은 새 곡을 보여 준다.
 - Test: [sequencer.spec.ts](../../../../e2e/sequencer.spec.ts) → "keeps the timeline following the song after many theme switches"
+
+## Footer Stays Visible
+
+- Input: 1121x700
+- Steps: 창을 열고 Advanced를 연 뒤 Tab으로 바닥 줄까지 간다. 메인 화면도 본다.
+- Result: 스크롤 없이 버전, About Developer(`/about`, 새 탭), Feedback이 보이고 Tab 순서에 든다. 메인 화면에는 셋 다 없다.
+- Test: [settings.spec.ts](../../../../e2e/settings.spec.ts) → "the Settings footer shows the version and About Developer, and the main screen does not"
+
+## Feedback From Settings
+
+- Input: 열린 설정 창
+- Steps: Feedback을 눌러 글을 쓰고 Tab, Shift+Tab, Escape를 누른다.
+- Result: 설정 창은 닫히고 의견 창이 키 입력을 받는다. 닫으면 편집 단축키가 다시 듣고, 보내지 않은 글은 남지 않는다.
+- Test: [settings.spec.ts](../../../../e2e/settings.spec.ts) → "Feedback closes Settings, takes the keyboard and gives it back to the editor"

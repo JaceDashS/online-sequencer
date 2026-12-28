@@ -134,7 +134,7 @@ test('keeps the main screen readable in the light theme', async ({ page }) => {
   await showPanels(page);
   await page.locator('[data-track-id]').first().getByText('QA Piano', { exact: true }).click();
   await addEffectCards(page);
-  await expectReadable(page, 'QA Piano', 'BPM', 'Inspector', 'Feedback', 'Low', 'Room');
+  await expectReadable(page, 'QA Piano', 'BPM', 'Inspector', 'Low', 'Room');
 });
 
 test('keeps the MIDI editor readable in the light theme', async ({ page }) => {
@@ -183,6 +183,9 @@ test('keeps the Collaboration menu readable in the light theme', async ({ page }
 
 test('keeps the Feedback dialog readable in the light theme', async ({ page }) => {
   await openInLightTheme(page);
+  await page.getByTitle('File operations', { exact: true }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expectReadable(page, 'Settings', 'About Developer', 'Feedback');
   await page.getByTitle('Send feedback', { exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expectReadable(page);

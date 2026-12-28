@@ -2,8 +2,8 @@
 
 - Input: Application entry and navigation actions.
 - Output: Product views without creator About navigation.
-- Code: src/components/Floating/.
-- Implementation: The unused About placeholder component and its empty stylesheet are removed. About Developer opens https://jace-s.com/about in a separate tab; the removed internal About placeholder is not used.
+- Code: [SettingsFooter.tsx](../../../src/components/AudioSettings/SettingsFooter.tsx), [app.ts](../../../src/constants/app.ts).
+- Implementation: The Settings window footer shows `APP_VERSION`, the About Developer link (`getSiteUrl()` or https://jace-s.com, path `/about`, new tab) and the Feedback button ([Settings Design](../audio/80-audio-settings.md#footer)).
 - Spec: [Navigation](../../specs/app/10-navigation.md).
 - Architecture: [Overview](../playback/15-playback-architecture.md).
 - Scenarios: [Navigation](../../testing/test-cases/app/10-navigation.md).

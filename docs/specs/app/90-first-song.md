@@ -56,7 +56,7 @@
 ## Layout And Language
 
 - 기본 트랙 높이에서 악기 선택이 보입니다.
-- 트랙이 많아도 버전, About Developer, Feedback은 트랙 목록을 가리지 않습니다.
+- 트랙 목록과 믹서는 화면 아래 끝까지 씁니다. 버전, About Developer, Feedback은 [설정 창](../audio/80-audio-settings.md#footer)에 있습니다.
 - QA 화면을 뺀 화면 문구는 영어입니다.
 
 ## Example

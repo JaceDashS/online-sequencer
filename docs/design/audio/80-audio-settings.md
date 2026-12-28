@@ -2,10 +2,16 @@
 
 - Input: project의 `settings`, 이 컴퓨터의 localStorage, 브라우저의 장치 목록과 지연 보고
 - Output: `AudioContext`의 `latencyHint`와 출력 장치, 입력 레벨, 재생 헤드 위치, 녹음 보정값, 스케줄러와 화면의 고급 값
-- Code: [projectSettings.ts](../../../src/domain/projectSettings.ts), [settingsActions.ts](../../../src/store/actions/settingsActions.ts), [audioDeviceSettings.ts](../../../src/utils/audioDeviceSettings.ts), [recordingOffset.ts](../../../src/utils/recordingOffset.ts), [outputDevice.ts](../../../src/core/audio/outputDevice.ts), [micMonitor.ts](../../../src/core/audio/micMonitor.ts), [bufferSizeHint.ts](../../../src/core/audio/bufferSizeHint.ts), [AudioSettingsDialog.tsx](../../../src/components/AudioSettings/AudioSettingsDialog.tsx), [playbackTimeline.ts](../../../src/core/audio/playbackTimeline.ts), [mediaPermissions.ts](../../../electron/mediaPermissions.ts), [computerSettings.ts](../../../src/utils/computerSettings.ts), [AdvancedSettings.tsx](../../../src/components/AudioSettings/AdvancedSettings.tsx), [AdministratorSettings.tsx](../../../src/components/AudioSettings/AdministratorSettings.tsx), [PlaybackController.ts](../../../src/core/audio/PlaybackController.ts)
+- Code: [projectSettings.ts](../../../src/domain/projectSettings.ts), [settingsActions.ts](../../../src/store/actions/settingsActions.ts), [audioDeviceSettings.ts](../../../src/utils/audioDeviceSettings.ts), [recordingOffset.ts](../../../src/utils/recordingOffset.ts), [outputDevice.ts](../../../src/core/audio/outputDevice.ts), [micMonitor.ts](../../../src/core/audio/micMonitor.ts), [bufferSizeHint.ts](../../../src/core/audio/bufferSizeHint.ts), [AudioSettingsDialog.tsx](../../../src/components/AudioSettings/AudioSettingsDialog.tsx), [playbackTimeline.ts](../../../src/core/audio/playbackTimeline.ts), [mediaPermissions.ts](../../../electron/mediaPermissions.ts), [computerSettings.ts](../../../src/utils/computerSettings.ts), [AdvancedSettings.tsx](../../../src/components/AudioSettings/AdvancedSettings.tsx), [AdministratorSettings.tsx](../../../src/components/AudioSettings/AdministratorSettings.tsx), [SettingsFooter.tsx](../../../src/components/AudioSettings/SettingsFooter.tsx), [AudioSettingsHost.tsx](../../../src/components/AudioSettings/AudioSettingsHost.tsx), [audioSettingsWindow.ts](../../../src/utils/audioSettingsWindow.ts), [PlaybackController.ts](../../../src/core/audio/PlaybackController.ts)
 - Spec: [Settings](../../specs/audio/80-audio-settings.md)
 - Architecture: [Overview](../../architecture/10-overview.md)
 - Test cases: [Settings](../../testing/test-cases/audio/80-audio-settings.md)
+
+## Footer
+
+`SettingsFooter`는 스크롤하는 본문 밖, 창의 마지막 줄이다. 창의 Tab 대상에 `a[href]`가 들어 있다.
+
+설정 창은 `keydown`을 가로채므로 의견 창은 그 밖에 있다. `AudioSettingsHost`가 두 창을 그리고, **Feedback**은 `openFeedbackFromSettings`로 설정 창을 닫은 뒤 의견 창을 연다. 같은 렌더에서 설정 창의 정리가 먼저 돌아 포커스를 돌려놓고, 의견 창은 그 자리를 기억했다가 닫힐 때 돌려놓는다.
 
 ## Storage
 

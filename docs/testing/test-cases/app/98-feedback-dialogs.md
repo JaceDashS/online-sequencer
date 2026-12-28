@@ -5,9 +5,10 @@
 
 ## Open Write And Close
 
-- Input: The app is open and the visitor selects Feedback.
+- Input: The visitor selects Feedback in the Settings footer.
 - Steps: Open the composer, enter text, then close the composer when idle.
-- Expected result: The animated composer appears above the current app; no external feedback tab opens. Closing returns to the existing app screen.
+- Expected result: The animated composer appears above the current app; no external feedback tab opens. Settings is closed. Closing returns to the existing app screen without keeping the unsent text.
+- Test: [settings.spec.ts](../../../../e2e/settings.spec.ts) → "Feedback closes Settings, takes the keyboard and gives it back to the editor"
 
 ## Failed Send And Retry
 

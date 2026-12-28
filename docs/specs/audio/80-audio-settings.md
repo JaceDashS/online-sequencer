@@ -9,7 +9,13 @@
 
 - File 메뉴와 MIDI 메뉴의 **Settings**로 연다. 로그인이나 관리자 권한이 필요 없다.
 - 기존 대화상자와 같은 모양이며 두 테마를 따른다. Tab은 창 안을 돌고 Escape와 닫기 버튼으로 닫는다. 열려 있는 동안 화면 뒤의 단축키는 듣지 않는다.
-- 항목은 Buffer size, Output device, Input device, MIDI input, Recording offset correction이고, 아래에 [Advanced](#advanced)와 [Administrator](#administrator)가 있다.
+- 항목은 Buffer size, Output device, Input device, MIDI input, Recording offset correction이고, 아래에 [Advanced](#advanced)와 [Administrator](#administrator)가 있다. 맨 아래에는 [Footer](#footer)가 있다.
+
+## Footer
+
+- 본문을 스크롤해도 창 아래에 항상 보인다. Advanced를 열어도 같다.
+- 버전, **About Developer**(메인 사이트의 소개 페이지를 새 탭으로), **Feedback**이 있다. 링크와 버튼은 창의 Tab 순서에 든다.
+- **Feedback**은 설정 창을 닫고 [의견 창](../app/98-feedback-dialogs.md)을 연다. 두 창은 함께 열리지 않는다. 의견 창을 닫으면 설정 창을 열기 전의 자리로 포커스가 돌아가고 편집 단축키가 다시 듣는다.
 
 ## Buffer Size
 

@@ -1,6 +1,6 @@
 # Product Navigation
 
-The unused About placeholder component and its empty stylesheet are removed. About Developer opens https://jace-s.com/about in a separate tab; the removed internal About placeholder is not used.
+The version, About Developer and Feedback are in the footer of the [Settings window](../audio/80-audio-settings.md#footer). The main screen shows none of them. About Developer opens the about page of the main site (https://jace-s.com/about by default) in a separate tab.
 
 - Design: [Navigation](../../design/app/10-navigation.md).
 

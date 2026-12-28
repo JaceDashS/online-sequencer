@@ -234,7 +234,7 @@ test('a file with more than 10 tracks asks which ones to import', async ({ page 
   await expect(page.getByText('Part 1', { exact: true })).toHaveCount(0);
 });
 
-test('the bottom buttons never cover the track list', async ({ page }) => {
+test('the track list uses its full height with many tracks', async ({ page }) => {
   const project = JSON.parse(readFileSync(qaProject, 'utf8'));
   project.tracks = Array.from({ length: 10 }, (_, index) => ({ ...project.tracks[0], id: `t${index}`, name: `Track ${index + 1}` }));
   project.midiParts = [];
@@ -242,21 +242,22 @@ test('the bottom buttons never cover the track list', async ({ page }) => {
   await page.locator('input[type=file][accept=".json,.zip"]').setInputFiles({ name: 'ten.json', mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)) });
   const viewport = page.locator('[class*="trackViewport"]');
-  const bar = page.locator('[data-bottom-bar]');
-  const apart = async () => {
-    const list = (await viewport.boundingBox())!;
-    expect(list.y + list.height).toBeLessThanOrEqual((await bar.boundingBox())!.y + 0.5);
-  };
-  await apart();
+  // 목록은 패널의 아래 끝까지 쓴다.
+  const panelBottom = () => viewport.evaluate(element => element.parentElement!.getBoundingClientRect().bottom);
+  const list = (await viewport.boundingBox())!;
+  expect(Math.abs(list.y + list.height - await panelBottom())).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(await panelBottom() - page.viewportSize()!.height)).toBeLessThanOrEqual(0.5);
   await lane(page, 0).hover();
   await page.mouse.wheel(0, 2000);
-  // 끝까지 내리면 마지막 트랙 전체가 버튼 줄 위에 보인다.
+  // 끝까지 내리면 마지막 트랙 전체가 목록 안에 보인다.
   const last = page.locator('[class*="trackItem"]').last();
   await expect.poll(async () => {
     const box = (await last.boundingBox())!;
-    return box.y + box.height <= (await bar.boundingBox())!.y;
+    return box.y + box.height <= await panelBottom() + 0.5;
   }).toBe(true);
-  await apart();
+  // 믹서도 창의 아래 끝까지 쓴다.
+  const mixer = (await page.locator('[class*="mixerSection"]').boundingBox())!;
+  expect(Math.abs(mixer.y + mixer.height - page.viewportSize()!.height)).toBeLessThanOrEqual(0.5);
 });
 
 test('the File and Collaboration menus open by click, keyboard and touch', async ({ page }) => {
