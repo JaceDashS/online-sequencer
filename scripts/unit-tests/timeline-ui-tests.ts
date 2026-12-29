@@ -15,6 +15,7 @@ import { faderPositionToVolume, formatVolumeDb, volumeToFaderPosition } from '..
 import { DRUM_NOTES, getDrumKeyName } from '../../src/components/MidiEditor/drumKeyNames';
 import { noteLengthTicks } from '../../src/store/noteToolStore';
 import { MAX_TRACKS, selectImportTracks } from '../../src/core/midi/importPlan';
+import { applyAutoScrollPress, centeredScrollLeft, endsAutoScrollRun, type AutoScrollState } from '../../src/domain/autoScroll';
 
 function test(name: string, fn: () => void) {
   fn();
@@ -214,4 +215,45 @@ test('a velocity drag moves every note by the same amount within 1 to 127 and ke
   // 한계에 걸린 뒤에도 처음 값에서 다시 계산하므로 차이가 되살아난다.
   assert.deepEqual([...dragVelocities(originals, 0).values()], [120, 60, 5]);
   assert.deepEqual([...dragVelocities(originals, -4).values()], [116, 56, 1]);
+});
+
+/** F를 이어서 누른 결과를 `끔`, `page`, `centered`로 적는다. */
+function pressed(state: AutoScrollState, times: number): string[] {
+  const seen: string[] = [];
+  for (let press = 1; press <= times; press++) {
+    state = applyAutoScrollPress(state, press);
+    seen.push(state.enabled ? state.mode : 'off');
+  }
+  return seen;
+}
+
+test('F pressed in a run toggles on odd presses and switches the mode on even ones', () => {
+  assert.deepEqual(pressed({ enabled: false, mode: 'page' }, 3), ['page', 'centered', 'off']);
+  assert.deepEqual(pressed({ enabled: true, mode: 'page' }, 2), ['off', 'centered']);
+  assert.deepEqual(pressed({ enabled: false, mode: 'centered' }, 3), ['centered', 'page', 'off']);
+  assert.deepEqual(pressed({ enabled: true, mode: 'centered' }, 2), ['off', 'page']);
+  // 끊긴 뒤에는 다시 첫 누름이므로, F, 다른 조작, F는 켰다가 끈다.
+  const on = applyAutoScrollPress({ enabled: false, mode: 'page' }, 1);
+  assert.deepEqual(applyAutoScrollPress(on, 1), { enabled: false, mode: 'page' });
+});
+
+test('only other keys end a run of F presses', () => {
+  for (const key of ['f', 'F', 'Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock']) {
+    assert.equal(endsAutoScrollRun({ key }, false), false, key);
+  }
+  for (const key of ['q', 'Escape', 'Tab', ' ', 'Enter', 'ArrowLeft']) assert.equal(endsAutoScrollRun({ key }, false), true, key);
+  assert.equal(endsAutoScrollRun({ key: 'f', ctrlKey: true }, false), true);
+  assert.equal(endsAutoScrollRun({ key: 's', metaKey: true }, false), true);
+  assert.equal(endsAutoScrollRun({ key: 'Enter' }, true), false);
+  assert.equal(endsAutoScrollRun({ key: ' ' }, true), false);
+  assert.equal(endsAutoScrollRun({ key: 'Tab' }, true), true);
+});
+
+test('the centered view keeps the playhead in the middle until the song has an edge', () => {
+  assert.equal(centeredScrollLeft(100, 1000, 5000), 0, 'before the first half screen');
+  assert.equal(centeredScrollLeft(500, 1000, 5000), 0);
+  assert.equal(centeredScrollLeft(2000.4, 1000, 5000), 1500, 'middle of the song');
+  assert.equal(centeredScrollLeft(2000, 1001, 5000), 1500, 'odd width');
+  assert.equal(centeredScrollLeft(5800, 1000, 5000.5), 5000, 'end of the scroll range');
+  assert.equal(centeredScrollLeft(900, 1000, -200), 0, 'viewport wider than the song');
 });

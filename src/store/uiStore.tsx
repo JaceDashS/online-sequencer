@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { setDebugLogBufferSize as setDebugLogBufferSizeInLogger } from '../utils/debugLogger';
 import { UI_CONSTANTS } from '../constants/ui';
 import { setPlaybackTime } from '../utils/playbackTimeStore';
+import { applyAutoScrollPress, type AutoScrollMode } from '../domain/autoScroll';
+import { nextAutoScrollPress } from '../utils/autoScrollRun';
 
 /**
  * UI 상태 타입 정의
@@ -40,6 +42,8 @@ export interface UIState {
 
   // 오토스크롤 상태
   isAutoScrollEnabled: boolean;
+  /** 마지막으로 쓴 오토스크롤 방식 */
+  autoScrollMode: AutoScrollMode;
   timelineProjectSubscriptionEnabled: boolean;
 
   // 디버그 로그 버퍼 사이즈
@@ -106,7 +110,8 @@ export interface UIActions {
   toggleMetronome: () => void;
 
   setIsAutoScrollEnabled: (enabled: boolean) => void;
-  toggleAutoScroll: () => void;
+  /** F 키나 툴바 버튼을 한 번 누른 것 */
+  pressAutoScroll: () => void;
   setTimelineProjectSubscriptionEnabled: (enabled: boolean) => void;
 
   setDebugLogBufferSize: (size: number) => void;
@@ -167,7 +172,7 @@ export type UIAction =
   | { type: 'SET_IS_METRONOME_ON'; payload: boolean }
   | { type: 'TOGGLE_METRONOME' }
   | { type: 'SET_IS_AUTO_SCROLL_ENABLED'; payload: boolean }
-  | { type: 'TOGGLE_AUTO_SCROLL' }
+  | { type: 'PRESS_AUTO_SCROLL'; payload: number }
   | { type: 'SET_TIMELINE_PROJECT_SUBSCRIPTION_ENABLED'; payload: boolean }
   
   // 디버그 및 설정
@@ -274,6 +279,7 @@ const initialState: UIState = {
   isQuantizeEnabled: false,
   isMetronomeOn: false,
   isAutoScrollEnabled: false,
+  autoScrollMode: 'page',
   timelineProjectSubscriptionEnabled: true,
   debugLogBufferSize: 0,
   freezeTimelineRender: false,
@@ -368,8 +374,10 @@ const uiReducer = (state: UIState, action: UIAction): UIState => {
     // 오토스크롤
     case 'SET_IS_AUTO_SCROLL_ENABLED':
       return { ...state, isAutoScrollEnabled: action.payload };
-    case 'TOGGLE_AUTO_SCROLL':
-      return { ...state, isAutoScrollEnabled: !state.isAutoScrollEnabled };
+    case 'PRESS_AUTO_SCROLL': {
+      const next = applyAutoScrollPress({ enabled: state.isAutoScrollEnabled, mode: state.autoScrollMode }, action.payload);
+      return { ...state, isAutoScrollEnabled: next.enabled, autoScrollMode: next.mode };
+    }
     case 'SET_TIMELINE_PROJECT_SUBSCRIPTION_ENABLED':
       return { ...state, timelineProjectSubscriptionEnabled: Boolean(action.payload) };
     
@@ -554,8 +562,9 @@ export const UIProvider: React.FC<UIProviderProps> = ({ children }) => {
     setIsAutoScrollEnabled: useCallback((enabled: boolean) => {
       dispatch({ type: 'SET_IS_AUTO_SCROLL_ENABLED', payload: enabled });
     }, []),
-    toggleAutoScroll: useCallback(() => {
-      dispatch({ type: 'TOGGLE_AUTO_SCROLL' });
+    pressAutoScroll: useCallback(() => {
+      // reducer는 순수해야 하므로 몇 번째 누름인지는 여기에서 정해 넘긴다.
+      dispatch({ type: 'PRESS_AUTO_SCROLL', payload: nextAutoScrollPress() });
     }, []),
     setTimelineProjectSubscriptionEnabled: useCallback((enabled: boolean) => {
       dispatch({ type: 'SET_TIMELINE_PROJECT_SUBSCRIPTION_ENABLED', payload: enabled });

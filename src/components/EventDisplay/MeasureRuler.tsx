@@ -8,6 +8,7 @@ import { moveRangeEdge, readSongRange, type SongRange } from '../../domain/songR
 import { useSongRange } from '../../hooks/useSongRange';
 import { getPlaybackLoop, subscribePlaybackTime } from '../../utils/playbackTimeStore';
 import { calculateTotalWidth } from './EventDisplayCalculations';
+import { followPlayheadFrame, readTimelineScroll } from './timelineFollow';
 import { useArrangementTiming } from '../../hooks/useArrangementTiming';
 import { layoutTempoMarkers } from './tempoMarkerLayout';
 import { TempoMarkers } from './TempoMarkers';
@@ -135,7 +136,7 @@ const MeasureRuler: React.FC<MeasureRulerProps> = ({
       const target = e.target;
       if (target === bottomScrollbar) {
         isUpdating = true;
-        const scrollLeft = target.scrollLeft;
+        const scrollLeft = readTimelineScroll(target);
         rulerContent.style.transform = `translateX(-${scrollLeft}px)`;
         // EventDisplay와 동일하게 container.scrollLeft도 업데이트
         if (rulerContainer) {
@@ -437,7 +438,14 @@ const MeasureRuler: React.FC<MeasureRulerProps> = ({
   useEffect(() => {
     const updatePlayhead = (renderTime: number) => {
       if (!playheadRef.current) return;
-      const x = (renderTime - startTime) * pixelsPerSecond;
+      let x = (renderTime - startTime) * pixelsPerSecond;
+      if (ownsTimelineScrollbar) {
+        const frame = followPlayheadFrame(x);
+        if (frame) {
+          x = frame.playheadX;
+          if (rulerContentRef.current) rulerContentRef.current.style.transform = `translateX(-${frame.scrollLeft}px)`;
+        }
+      }
       const isVisible = x >= 0 && x <= totalWidth;
       const canInteract = !(disableInteraction || ui.editingPartId !== null);
       playheadRef.current.style.transform = `translateX(${x}px)`;
@@ -490,7 +498,7 @@ const MeasureRuler: React.FC<MeasureRulerProps> = ({
       playheadPerfRef.current = null;
       playheadRenderRef.current = null;
     };
-  }, [pixelsPerSecond, startTime, totalWidth, disableInteraction, ui.editingPartId]);
+  }, [pixelsPerSecond, startTime, totalWidth, disableInteraction, ui.editingPartId, ownsTimelineScrollbar]);
 
   // 플레이헤드 위치 계산 (메모이제이션)
 
@@ -581,6 +589,7 @@ const MeasureRuler: React.FC<MeasureRulerProps> = ({
     <div
       className={`${styles.measureRuler} ${extendPlayhead ? styles.measureRulerExtended : ''}`}
       ref={containerRef}
+      data-timeline-ruler={ownsTimelineScrollbar || undefined}
     >
       <div 
         ref={setRulerContent} 
@@ -649,6 +658,7 @@ const MeasureRuler: React.FC<MeasureRulerProps> = ({
         {/* 플레이 헤드 */}
         <div
           ref={playheadRef}
+          data-playhead
           className={`${styles.playhead} ${isRecording ? styles.playheadRecording : ''} ${extendPlayhead ? styles.playheadExtended : ''}`}
           style={{ 
             transform: 'translateX(0px)',

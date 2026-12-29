@@ -299,3 +299,10 @@ One ordered transport message carrying a byte slice of a logical collaboration m
 - Code: `RenderBlock`, `planBlocks`, `exportWav`.
 - Related documentation: [WAV Export Design](design/audio/95-wav-export.md#blocks).
 - Avoid: "chunk" (a WAV file section), "slice" (a clip piece scheduled during playback).
+
+## Auto Scroll Mode
+
+- Definition: How the arrangement follows the playhead while auto scroll is on. Page moves the view when the playhead leaves it. Centered keeps the playhead in the middle and moves the tracks.
+- Code: `AutoScrollMode`, `applyAutoScrollPress`, `centeredScrollLeft`.
+- Related documentation: [Auto Scroll](specs/editor/10-eventdisplay.md#auto-scroll).
+- Avoid: "follow mode", "paging" for Centered.

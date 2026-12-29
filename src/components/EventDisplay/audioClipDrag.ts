@@ -10,6 +10,7 @@ import { duplicateParts } from '../../store/actions/clipboardActions';
 import { getProject } from '../../store/projectState';
 import type { AudioClip } from '../../types/project';
 import { draggedClips, moveDelta, type ClipDrag, type ClipDragMode } from './audioClipEdit';
+import { releaseTimelinePointer } from './timelineFollow';
 
 /** 이만큼 움직이기 전에는 누르기입니다. */
 const DRAG_THRESHOLD_PX = 3;
@@ -69,6 +70,7 @@ export function startClipDrag(start: ClipDragStart): void {
     window.removeEventListener('mouseup', up);
     window.removeEventListener('blur', blur);
     window.removeEventListener('keydown', key, true);
+    releaseTimelinePointer();
     publish(null);
     // 끄는 동안 다른 곳에서 곡이 바뀌었으면 editAudioClips가 맞지 않는 변경을 버립니다.
     if (commit && moved) commitDrag(drag, copy, selectedIds, start.select);

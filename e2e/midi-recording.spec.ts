@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
 import { importQaProject, qaProject, test, trackHeader } from './fixtures/sequencer';
+import { expectCentered, frames } from './fixtures/autoScroll';
 import { playButton } from './fixtures/clock';
 import { wavBytes } from '../scripts/unit-tests/song-wav';
 
@@ -382,4 +383,37 @@ test('the count-in plays no audio clip', async ({ page }) => {
   expect(firstClip - firstClick).toBeGreaterThan(1.99);
   expect(firstClip - firstClick).toBeLessThan(2.01);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
+});
+
+test('Centered holds still through the count-in and follows the recording', async ({ page }) => {
+  await installFakeMidi(page);
+  await importQaProject(page);
+  await connect(page);
+  await trackHeader(page, 'QA Empty Track').click();
+  await page.getByTitle('Metronome').click();
+  await page.locator('input[type=range][min="10"][max="200"]').fill('200');
+  // 20초(4000px) 자리에서 녹음을 시작하고, 화면은 곡의 처음에 둔다.
+  const scrollbar = page.locator('#timeline-scrollbar');
+  await scrollbar.evaluate(element => { element.scrollLeft = 3800; });
+  const view = (await page.locator('[data-timeline-view]').boundingBox())!;
+  await page.mouse.click(view.x + 200, view.y - 15);
+  await scrollbar.evaluate(element => { element.scrollLeft = 0; });
+  await page.keyboard.press('f');
+  await page.keyboard.press('f');
+  await recordButton(page).click();
+  await expect(recordButton(page)).toHaveAttribute('data-recording-state', 'countIn', { timeout: 20_000 });
+  const counting = await scrollbar.evaluate(element => element.scrollLeft);
+  await page.waitForTimeout(500);
+  await expect(recordButton(page)).toHaveAttribute('data-recording-state', 'countIn');
+  expect(await scrollbar.evaluate(element => element.scrollLeft)).toBe(counting);
+  await expectRecording(page);
+  await expect.poll(() => scrollbar.evaluate(element => element.scrollLeft)).toBeGreaterThan(3000);
+  await tap(page, 38);
+  await expectCentered(page);
+  const moving = await frames(page, 30);
+  expect(moving.at(-1)!.scroll).toBeGreaterThan(moving[0].scroll);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(recordButton(page)).toHaveAttribute('data-recording-state', 'idle');
+  const [take] = await takeOf(page);
+  expect(take.notes).toHaveLength(1);
 });

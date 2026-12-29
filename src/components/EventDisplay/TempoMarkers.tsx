@@ -15,6 +15,7 @@ import {
   nextFreeTempoTick, snapTempoTick, tempoPosition, tempoStepTicks, type TempoMarkerGroup,
 } from './tempoMarkerLayout';
 import { TempoEditor, TempoMenu, type TempoMenuItem } from './TempoPopup';
+import { releaseTimelinePointer } from './timelineFollow';
 import styles from './TempoMarkers.module.css';
 
 /** 합친 표시의 목록에 한 번에 보이는 항목 수 */
@@ -207,7 +208,10 @@ export function TempoMarkers({
         return current = { ...previous, to: tick, x: (without.tickTime(tick) - startTime) * pixelsPerSecond };
       });
     };
-    const cancel = () => setDrag(null);
+    const cancel = () => {
+      releaseTimelinePointer();
+      setDrag(null);
+    };
     const drop = () => {
       setDrag(null);
       if (current?.to == null || current.to === current.tick) return;

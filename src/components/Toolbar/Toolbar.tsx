@@ -97,7 +97,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
             isMetronomeOn={ui.isMetronomeOn}
             onMetronomeToggle={ui.toggleMetronome}
             isAutoScrollEnabled={ui.isAutoScrollEnabled}
-            onAutoScrollToggle={ui.toggleAutoScroll}
+            autoScrollMode={ui.autoScrollMode}
+            onAutoScrollToggle={ui.pressAutoScroll}
           />
           <CursorModeButton
             cursorMode={ui.cursorMode}

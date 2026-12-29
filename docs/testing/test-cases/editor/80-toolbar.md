@@ -142,3 +142,12 @@
 - Steps — 프로젝트를 열고 BPM 입력란을 본다. 입력란을 눌렀다가 아무것도 입력하지 않고 나간다.
 - Result — 각각 `110`과 `120.5`로 보인다. 저장된 템포 값은 바뀌지 않는다.
 - Test — [Editing E2E](../../../../e2e/editing.spec.ts)
+
+## Auto Scroll Button
+
+- Input — 툴바의 오토스크롤 버튼
+- Steps — 버튼을 이어 누르고, 키보드 포커스에서 `Enter`와 `Space`를 누른다. 마우스로 누른 뒤 `Space`를 누른다.
+- Result — 꺼짐, Page, Centered의 아이콘과 이름이 다르고 크기는 같다. 키보드 조작은 `F`와 이어 세고, 마우스 뒤의 `Space`는 재생이다.
+- Test — [Auto scroll E2E](../../../../e2e/auto-scroll.spec.ts)
+
+[Specification](../../../specs/editor/10-eventdisplay.md#auto-scroll) · [Design](../../../design/editor/10-eventdisplay.md#auto-scroll)

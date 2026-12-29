@@ -28,6 +28,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       ['Q', 'Toggle quantize'],
       ['N', 'Toggle metronome'],
       ['F', 'Toggle auto scroll'],
+      ['F F', 'Switch between Page and Centered auto scroll'],
       ['M', 'Mute the selected track'],
       ['S', 'Solo the selected track'],
     ],

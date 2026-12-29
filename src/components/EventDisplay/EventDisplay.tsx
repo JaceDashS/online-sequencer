@@ -5,7 +5,7 @@ import { findTrackById } from '../../store/projectState';
 import { moveSelectedClips } from './audioClipDrag';
 import { useAudioFileDrop } from './useAudioFileDrop';
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { addMidiPart, updateMidiPart, trimMidiPartStart, updateMultipleMidiParts, splitMidiPart, cloneMultipleMidiParts, mergeMidiParts, preparePartLevelHistoryEntries, addPartLevelHistoryEntry, setFlushPendingHistoryCallback } from '../../store/projectStore';
 import { getHistoryGeneration } from '../../store/history/partHistory';
 import { selectProject } from '../../store/selectors';
@@ -25,7 +25,9 @@ import { MIDI_CONSTANTS } from '../../constants/midi';
 import { TimelineView } from './TimelineView';
 import type { EventDisplayProps, MeasureMarker } from './EventDisplayTypes';
 import { RESIZE_HANDLE_WIDTH_PX } from './EventDisplayTypes';
-import { subscribePlaybackTime } from '../../utils/playbackTimeStore';
+import { getPlaybackRunning, subscribePlaybackTime } from '../../utils/playbackTimeStore';
+import { centeredScrollLeft } from '../../domain/autoScroll';
+import { isTimelinePointerHeld, readTimelineScroll, setPlayheadFollower, watchTimelinePointer } from './timelineFollow';
 import { setHoveredPartId, useHoveredPartId } from '../../store/partHoverStore';
 import {
   calculateMeasureMarkersInRange,
@@ -461,6 +463,7 @@ const EventDisplay: React.FC<EventDisplayProps> = ({
   // ?????: ?????? ??? ??
   const autoScrollPixelsPerSecondRef = useRef(pixelsPerSecond);
   const autoScrollViewportWidthRef = useRef<number>(0);
+  const scrollbarWidthRef = useRef(0);
   const virtualScrollLeftRef = useRef(0);
   const [visibleWindow, setVisibleWindow] = useState({
     startPx: 0,
@@ -519,7 +522,16 @@ const EventDisplay: React.FC<EventDisplayProps> = ({
       const target = e.target;
       if (target && target instanceof HTMLElement && target === bottomScrollbar) {
         isUpdating = true;
-        const scrollLeft = target.scrollLeft;
+        const scrollLeft = readTimelineScroll(target);
+        // Centered가 재생 중에 직접 쓴 위치의 이벤트다. 화면과 그리는 범위는 이미 맞췄다.
+        if (centeredRef.current && getPlaybackRunning() && !isTimelinePointerHeld()) {
+          content.style.transform = `translateX(-${scrollLeft}px)`;
+          virtualScrollLeftRef.current = scrollLeft;
+          requestAnimationFrame(() => {
+            isUpdating = false;
+          });
+          return;
+        }
         virtualScrollLeftRef.current = scrollLeft;
         content.style.transform = `translateX(-${scrollLeft}px)`;
         scheduleVisibleWindowUpdate(scrollLeft);
@@ -556,6 +568,8 @@ const EventDisplay: React.FC<EventDisplayProps> = ({
       if (nextWidth > 0 && nextWidth !== autoScrollViewportWidthRef.current) {
         autoScrollViewportWidthRef.current = nextWidth;
       }
+      // 세로 스크롤바가 있으면 아래의 가로 스크롤바가 트랙 영역보다 조금 넓다.
+      scrollbarWidthRef.current = document.getElementById('timeline-scrollbar')?.clientWidth ?? 0;
     };
 
     updateViewportWidth();
@@ -580,11 +594,57 @@ const EventDisplay: React.FC<EventDisplayProps> = ({
     };
   }, [scheduleVisibleWindowUpdate]);
 
+  useEffect(() => watchTimelinePointer(), []);
+
+  const isCentered = ui.isAutoScrollEnabled && ui.autoScrollMode === 'centered';
+  const centeredRef = useRef(isCentered);
+  useEffect(() => {
+    centeredRef.current = isCentered;
+  }, [isCentered]);
+
+  // Centered: 재생 헤드를 그리는 같은 프레임에 트랙을 옮긴다. 멈춰 있으면 화면을 움직이지 않는다.
+  useEffect(() => {
+    const content = contentRef.current;
+    const bottomScrollbar = document.getElementById('timeline-scrollbar');
+    if (!isCentered || ui.freezeTimelineRender || !content || !bottomScrollbar) return;
+
+    return setPlayheadFollower((playheadX) => {
+      const viewportWidth = autoScrollViewportWidthRef.current;
+      if (!getPlaybackRunning() || viewportWidth <= 0) return null;
+      const maxScrollLeft = totalWidth - Math.max(viewportWidth, scrollbarWidthRef.current);
+      const scrollLeft = centeredScrollLeft(playheadX, viewportWidth, maxScrollLeft);
+
+      // 그려 둔 범위의 끝에 가까워질 때만 다시 그린다. 매 프레임 React 상태를 바꾸지 않는다.
+      const viewStart = startTime + scrollLeft / pixelsPerSecond;
+      const viewSeconds = viewportWidth / pixelsPerSecond;
+      const drawn = lastVisibleWindowRef.current;
+      const covered = drawn.startTime <= viewStart && drawn.endTime >= viewStart + viewSeconds;
+      if (!covered || drawn.endTime < viewStart + viewSeconds * 1.25) {
+        const overscan = viewportWidth * overscanMultiplier;
+        const startPx = Math.max(0, scrollLeft - overscan);
+        const endPx = scrollLeft + viewportWidth * 2 + overscan;
+        const next = {
+          startPx, endPx,
+          startTime: startTime + startPx / pixelsPerSecond, endTime: startTime + endPx / pixelsPerSecond,
+        };
+        lastVisibleWindowRef.current = next;
+        // 반복 끝에서 돌아올 때처럼 이미 벗어났으면, 빈 화면이 보이지 않게 이 프레임 안에 그린다.
+        if (covered) setVisibleWindow(next);
+        else flushSync(() => setVisibleWindow(next));
+      }
+
+      virtualScrollLeftRef.current = scrollLeft;
+      bottomScrollbar.scrollLeft = scrollLeft;
+      content.style.transform = `translateX(-${scrollLeft}px)`;
+      return { scrollLeft, playheadX: Math.round(playheadX) };
+    });
+  }, [isCentered, overscanMultiplier, pixelsPerSecond, startTime, totalWidth, ui.freezeTimelineRender]);
+
   // 오토스크롤: 재생 시간을 React 상태로 구독하지 않고 effect 안에서 직접 구독한다.
   // (재생 중 매 프레임마다 EventDisplay/TimelineView 전체가 다시 렌더링되지 않도록)
   // 오토스크롤이 꺼져 있거나 디버그용 타임라인 렌더 고정(freeze)이 켜져 있으면 구독하지 않는다.
   useEffect(() => {
-    if (!ui.isAutoScrollEnabled || ui.freezeTimelineRender) {
+    if (!ui.isAutoScrollEnabled || isCentered || ui.freezeTimelineRender) {
       return;
     }
 
@@ -624,7 +684,7 @@ const EventDisplay: React.FC<EventDisplayProps> = ({
 
     // 켜지는 순간(또는 freeze 해제, 시작 시간 변경)에도 현재 위치를 한 번 맞춘다.
     return subscribePlaybackTime(followPlayhead);
-  }, [scheduleVisibleWindowUpdate, startTime, ui.isAutoScrollEnabled, ui.freezeTimelineRender]);
+  }, [scheduleVisibleWindowUpdate, startTime, isCentered, ui.isAutoScrollEnabled, ui.freezeTimelineRender]);
 
   // ?? ??? ?? (??????)
   // ?? ????? ??? ?? ?? ?? ??
@@ -1764,10 +1824,12 @@ const EventDisplay: React.FC<EventDisplayProps> = ({
     <div 
       className={styles.eventDisplay} 
       ref={containerRef}
+      data-timeline-view
       {...audioDrop}
     >
       <div 
         ref={contentRef} 
+        data-timeline-content
         className={`${styles.eventContent} ${drawTool ? styles.eventContentDrawing : ''}`}
         style={{ width: `${totalWidth}px`, minWidth: '100%' }}
         onMouseMove={handleMouseMove}

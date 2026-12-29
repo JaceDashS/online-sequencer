@@ -1,6 +1,7 @@
 import { ownsKeyboard } from '../utils/keyboardScope';
 import { useEffect } from 'react';
 import { useUIState } from '../store/uiStore';
+import { AUTO_SCROLL_TOGGLE_ATTRIBUTE, watchAutoScrollRun } from '../utils/autoScrollRun';
 import { removeSelection } from '../store/actions/clipboardActions';
 import { 
   getProject, 
@@ -26,11 +27,15 @@ export const useKeyboardShortcuts = (): void => {
   const ui = useUIState();
   const clipboard = usePartClipboard();
 
+  useEffect(() => watchAutoScrollRun(), []);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!(e.target instanceof HTMLElement)) return;
       const target = e.target;
-      if (ownsKeyboard(target)) return;
+      // 오토스크롤 버튼에 포커스가 있어도 F는 그 버튼과 같은 일을 한다.
+      const autoScrollKey = (e.key === 'f' || e.key === 'F') && target.hasAttribute(AUTO_SCROLL_TOGGLE_ATTRIBUTE);
+      if (ownsKeyboard(target) && !autoScrollKey) return;
       // 확인 창 안의 키는 그 창의 몫이다. 버튼의 Enter와 Space도 그대로 둔다.
       if (target.closest('[aria-modal="true"]')) return;
       
@@ -71,10 +76,10 @@ export const useKeyboardShortcuts = (): void => {
         return;
       }
       
-      // 'f' 키로 오토스크롤 토글
+      // 'f' 키로 오토스크롤을 켜고 끄며, 이어서 누르면 방식을 바꾼다. 키 반복은 세지 않는다.
       if (plain && (e.key === 'f' || e.key === 'F')) {
         e.preventDefault();
-        ui.toggleAutoScroll();
+        if (!e.repeat) ui.pressAutoScroll();
         return;
       }
       

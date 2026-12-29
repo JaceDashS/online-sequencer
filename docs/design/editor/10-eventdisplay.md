@@ -138,3 +138,26 @@ flowchart LR
 - Result: 트랙 헤더와 클립이 함께 움직인다.
 
 [Specification](../../specs/editor/10-eventdisplay.md) · [Tests](../../testing/test-cases/editor/10-eventdisplay.md#vertical-scroll)
+
+## Auto Scroll
+
+[autoScroll](../../../src/domain/autoScroll.ts)이 누름 규칙(`applyAutoScrollPress`), 이어 누름을 끝내는 키(`endsAutoScrollRun`), Centered의 스크롤 위치(`centeredScrollLeft`)를 순수 함수로 둔다. [autoScrollRun](../../../src/utils/autoScrollRun.ts)은 이어 누른 횟수를 세고 창의 `keydown`, `pointerdown`, `wheel`을 캡처 단계에서 듣는다. 키와 버튼은 모두 `uiStore`의 `pressAutoScroll`을 부른다. 버튼은 키보드 조작이 이어 누름을 끊지 않도록 키 입력을 직접 갖고, 마우스로 누르면 포커스를 놓아 `Space`가 재생에 남는다.
+
+Centered는 [MeasureRuler](../../../src/components/EventDisplay/MeasureRuler.tsx)의 재생 헤드 프레임에서 [timelineFollow](../../../src/components/EventDisplay/timelineFollow.ts)를 통해 [EventDisplay](../../../src/components/EventDisplay/EventDisplay.tsx)에 위치를 넘긴다. 같은 프레임에서 정수 스크롤 위치를 스크롤바와 트랙, 룰러에 쓰고 재생 헤드를 그 위치에 놓으므로 서로 어긋나지 않는다. `watchTimelinePointer`는 타임라인과 룰러에서 왼쪽 버튼을 누른 동안을 기억하고, 그동안 `followPlayheadFrame`은 아무것도 옮기지 않는다. 놓거나 창이 포커스를 잃으면 풀리며, 버튼을 누른 채 Esc로 취소하는 오디오 조각과 템포 표시 끌기는 `releaseTimelinePointer`를 부른다. 그려 둔 범위는 화면이 가장자리에 가까워질 때만 넓혀 프레임마다 React 상태를 바꾸지 않는다. 오토스크롤이 꺼져 있거나 Page이면 구독하지 않는다. Page는 재생 시각 상태를 보는 기존 effect가 처리한다.
+
+- Input: 누름 횟수, 현재 상태 / 재생 헤드 좌표, 타임라인 너비, 최대 스크롤
+- Output: 다음 상태 / 스크롤 위치
+
+```mermaid
+flowchart LR
+    A[F key or button] --> B[Press count] --> C[Auto scroll state]
+    D[Playhead frame] --> E{Centered and running?}
+    E -- Yes --> F[Scroll, tracks, ruler, playhead]
+    E -- No --> G[Playhead only]
+```
+
+- Input: 너비 800px의 타임라인, 재생 헤드 x 1000.4px
+- Steps: `centeredScrollLeft`로 위치를 구한다.
+- Result: 600px이며 재생 헤드는 화면의 400px에 있다.
+
+[Specification](../../specs/editor/10-eventdisplay.md#auto-scroll) · [Test cases](../../testing/test-cases/editor/10-eventdisplay.md#auto-scroll) · [Visible range](../playback/93-timeline-visible-range-rendering.md) · [Architecture](../../architecture/20-data-flow.md)

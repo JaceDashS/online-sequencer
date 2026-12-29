@@ -337,3 +337,49 @@
 - Test — [Sequencer E2E](../../../../e2e/sequencer.spec.ts)
 
 [Design](../../../design/editor/10-eventdisplay.md#vertical-scroll)
+
+## Auto Scroll
+
+### Press Run
+
+- Input — 꺼짐과 마지막 방식 Page, 켜진 Page
+- Steps — `F`를 이어 누르고, 트랙 클릭, 다른 키, 휠로 끊은 뒤 다시 누른다. 버튼과 키를 섞어 누른다.
+- Result — 꺼짐에서는 Page, Centered, 꺼짐 순서다. 켜진 Page에서 `F`는 끄고 `F F`는 Centered를 켠 채로 둔다. 포인터 이동, 보조 키, 반복 입력은 끊지도 세지도 않는다.
+- Test — [Timeline unit tests](../../../../scripts/unit-tests/timeline-ui-tests.ts) · [Auto scroll E2E](../../../../e2e/auto-scroll.spec.ts)
+
+### Centered Target
+
+- Input — 곡의 처음, 중간, 끝과 곡보다 넓은 화면
+- Steps — `centeredScrollLeft`를 구한다.
+- Result — 처음은 0, 중간은 재생 헤드가 가운데, 끝은 최대 스크롤이며 곡보다 넓으면 0이다.
+- Test — [Timeline unit tests](../../../../scripts/unit-tests/timeline-ui-tests.ts)
+
+### Centered Playback
+
+- Input — 긴 곡과 반복 범위
+- Steps — Centered로 재생하며 직접 스크롤, 줌, 창 크기 변경, 위치 이동, 반복을 하고, 멈춘 뒤 스크롤과 위치 이동을 한다.
+- Result — 재생 중에는 재생 헤드가 가운데에서 3px 안에 있고 룰러와 트랙이 어긋나지 않는다. 멈추면 화면이 따라 움직이지 않는다.
+- Test — [Auto scroll E2E](../../../../e2e/auto-scroll.spec.ts)
+
+### Drag During Centered Playback
+
+- Input — Centered로 재생 중인 타임라인
+- Steps — 파트와 오디오 조각을 이동, 길이 조절, 복제하고, 파트를 긋고, 선택 상자, 범위, 템포 표시, 재생 헤드를 끈다. 오디오 조각과 템포 표시는 Esc로도 취소한다.
+- Result — 누르고 있는 동안 화면이 멈추고 놓은 자리에 반영되며, 놓거나 취소하면 다시 따라간다.
+- Test — [Auto scroll drag E2E](../../../../e2e/auto-scroll-drag.spec.ts)
+
+### Centered Edge Playback
+
+- Input — 템포 변화가 있는 곡, 타임라인 끝, 화면보다 좁은 타임라인, 예비 박이 있는 녹음
+- Steps — Centered로 재생하거나 녹음한다.
+- Result — 템포 변화 뒤에도 가운데이고, 끝에서는 재생 헤드가 움직이며, 좁은 타임라인은 스크롤하지 않는다. 예비 박 동안에는 화면이 멈춰 있다.
+- Test — [Auto scroll E2E](../../../../e2e/auto-scroll.spec.ts) · [MIDI recording E2E](../../../../e2e/midi-recording.spec.ts)
+
+### Page Playback
+
+- Input — Page로 재생하는 긴 곡
+- Steps — 재생 헤드가 화면 끝에 닿을 때까지 본다.
+- Result — 그 전에는 화면이 멈춰 있고 닿으면 한 번에 옮겨진다.
+- Test — [Auto scroll E2E](../../../../e2e/auto-scroll.spec.ts)
+
+[Specification](../../../specs/editor/10-eventdisplay.md#auto-scroll) · [Design](../../../design/editor/10-eventdisplay.md#auto-scroll)
