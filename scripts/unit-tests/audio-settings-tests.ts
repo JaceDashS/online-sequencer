@@ -141,6 +141,18 @@ async function run(): Promise<void> {
     assert.equal(getPartLevelHistory().undoStack.length, 0);
   });
 
+  test('playback does not refresh anything for a settings change', () => {
+    load();
+    const controller = playbackController as unknown as { queueEventRefresh(): void; syncProjectTracks(): void };
+    let work = 0;
+    controller.queueEventRefresh = () => { work++; };
+    controller.syncProjectTracks = () => { work++; };
+    settingsActions.setPianoNoteSpreadMs(4);
+    assert.equal(work, 0);
+    delete (controller as Partial<typeof controller>).queueEventRefresh;
+    delete (controller as Partial<typeof controller>).syncProjectTracks;
+  });
+
   test('computer values fall back to the default for each invalid value and can be reset', () => {
     const defaults = {
       levelMeters: true, timelineOverscan: 0.5, playheadThresholdMs: 10, logDrift: false, logScheduling: false, logLongTasks: false,

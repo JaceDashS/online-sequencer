@@ -21,7 +21,6 @@ import { WebRTCManager } from '../../src/core/sync/WebRTCManager';
 import type { ChangeMessage, P2PMessage, RemoteChange } from '../../src/core/sync/types/p2p';
 import { getProject, setProject } from '../../src/store/projectState';
 import { setSongRange, updateMasterVolume } from '../../src/store/projectActions';
-import { addTodo, setTodoCompleted } from '../../src/store/actions/todoActions';
 import { toastStore } from '../../src/utils/toastStore';
 import { addTrack, removeTrack, updateTrack } from '../../src/store/actions/trackActions';
 import { addMidiPart } from '../../src/store/midiPartActions';
@@ -942,53 +941,27 @@ test('WebRTCManager: a broadcast is encoded once and shared by every guest', () 
   manager.disconnect();
 });
 
-const sharedTodo = (id: string) => ({ id, title: id, completed: false,
-  createdAt: '2026-01-02T03:04:05.000Z', updatedAt: '2026-01-02T03:04:05.000Z' });
-
-test('the host never sends its Todo list and a Todo edit sends nothing', () => {
-  const project = createTestProject();
-  project.todos = [sharedTodo('host-only')];
+test('the removed todo list is neither sent to a room nor kept from an older host', () => {
+  const stored = [{ id: 'a', title: 'a', completed: false }];
+  const project = { ...createTestProject(), todos: stored };
   setProject(project, true);
-  const mock = createMockCollaborationManager({ clientId: 'host', isHost: true });
-  const manager = new SyncManager(mock.manager);
+  const host = createMockCollaborationManager({ clientId: 'host', isHost: true });
+  const hosting = new SyncManager(host.manager);
   try {
-    manager.onGuestConnected('guest');
-    const state = (mock.sentToGuest[0].message.data as { projectState: Record<string, unknown> }).projectState;
+    hosting.onGuestConnected('guest');
+    const state = (host.sentToGuest[0].message.data as { projectState: Record<string, unknown> }).projectState;
     assert.equal('todos' in state, false);
-    addTodo('another');
-    setTodoCompleted('host-only', true);
-    assert.equal(mock.broadcasts.length, 0);
-    assert.equal(mock.sentToGuest.length, 1);
-    assert.equal(getProject().todos!.length, 2);
-  } finally { manager.disconnect(); }
-});
+  } finally { hosting.disconnect(); }
 
-test('a guest starts a session with an empty list and keeps what it wrote on later host states', () => {
-  const local = createTestProject();
-  local.todos = [sharedTodo('own-song')];
-  setProject(local, true);
-  const mock = createMockCollaborationManager({ clientId: 'guest', isHost: false });
-  const manager = new SyncManager(mock.manager);
-  const hostState = () => ({ ...createTestProject(), todos: [sharedTodo('from-old-host'), null] });
+  const guest = new SyncManager(createMockCollaborationManager({ clientId: 'guest', isHost: false }).manager);
   toastStore.getToasts().forEach(toast => toastStore.removeToast(toast.id));
   try {
-    manager.requestInitialState();
-    addTodo('before the first state');
-    assert.equal(manager.applyProjectState(hostState()), true);
-    assert.equal(getProject().todos, undefined);
-    addTodo('written in the room');
-    assert.equal(manager.applyProjectState(hostState()), true);
-    assert.deepEqual(getProject().todos!.map(todo => todo.title), ['written in the room']);
-    assert.deepEqual(mock.sentToHost.map(message => message.type), ['state-request']);
+    for (const todos of [stored, 'broken']) {
+      assert.equal(guest.applyProjectState({ ...createTestProject(), todos }), true);
+      assert.equal('todos' in getProject(), false);
+    }
     assert.deepEqual(toastStore.getToasts(), []);
-  } finally { manager.disconnect(); }
-
-  // 방에 다시 들어가면 새 세션이다.
-  const next = new SyncManager(createMockCollaborationManager({ clientId: 'guest', isHost: false }).manager);
-  try {
-    next.applyProjectState(createTestProject());
-    assert.equal(getProject().todos, undefined);
-  } finally { next.disconnect(); }
+  } finally { guest.disconnect(); }
 });
 
 function threeTrackProject(): Project {

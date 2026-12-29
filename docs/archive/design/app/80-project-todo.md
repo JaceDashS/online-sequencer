@@ -1,10 +1,12 @@
+> Archived 2026-12-29: The project Todo list was removed at the user's request. No replacement.
+
 # Project Todo Design
 
 - Input: Todo panel actions, loaded project files and the collaboration role.
 - Output: `Project.todos`, one `todos` project event per real change, and the Todo tab of the Inspector.
 - Code: `src/domain/todos.ts`, `src/store/actions/todoActions.ts`, `src/store/projectState.ts`, `src/store/projectEvents.ts`, `src/core/sync/SyncManager.ts`, `src/core/sync/collaborationSession.ts`, `src/core/sync/CollaborationManager.ts`, `src/components/Inspector/Inspector.tsx`, `src/components/Inspector/InspectorTabs.tsx`, `src/components/Inspector/TodoPanel.tsx`, `src/store/uiStore.tsx`, `src/utils/keyboardScope.ts`.
 - Spec: [Project Todo](../../specs/app/80-project-todo.md).
-- Architecture: [Overview](../../architecture/10-overview.md).
+- Architecture: [Overview](../../../architecture/10-overview.md).
 - Scenarios: [Project Todo](../../testing/test-cases/app/80-project-todo.md).
 
 ## Data Flow

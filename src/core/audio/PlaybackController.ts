@@ -296,8 +296,8 @@ export class PlaybackController {
     subscribeToProjectChanges((event) => {
       // 곡을 열거나 바꾸면, 또는 값을 고치면 그 곡의 재생 설정을 쓴다.
       if (event.type === 'settings' || event.type === 'replace') this.applySongSettings(getProject());
-      // Todo와 곡 설정은 이미 예약한 소리에 영향이 없다.
-      if (event.type === 'todos' || event.type === 'settings') return;
+      // 곡 설정은 이미 예약한 소리에 영향이 없다.
+      if (event.type === 'settings') return;
       bumpProjectRevision();
       const project = getProject();
       this.syncProjectTracks(project);

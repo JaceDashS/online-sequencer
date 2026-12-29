@@ -5,7 +5,8 @@ import { atomicWriteFile } from '../../electron/atomicWrite';
 import { decodeSelectedFile } from '../../electron/loadedFile';
 import { test } from 'node:test';
 import { boundFile, quickSaveNativeProject, saveLocationLabel, type ProjectFile } from '../../src/components/Toolbar/projectFiles';
-import { addTrackToProject, getDocumentGeneration, getProject, setProject } from '../../src/store/projectState';
+import { addTrackToProject, createInitialProject, getDocumentGeneration, getProject, setProject } from '../../src/store/projectState';
+import { toastStore } from '../../src/utils/toastStore';
 import assert from 'node:assert/strict';
 
 test('desktop atomic saves replace complete Unicode JSON and binary MIDI without leftover temporary files', async () => {
@@ -149,6 +150,17 @@ test('desktop atomic saves follow existing symlinks without replacing the link',
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
+});
+
+test('a song saved with the removed todo list opens without a warning, in its version, and drops it', () => {
+  const stored = [{ id: 'a', title: 'a', completed: false, createdAt: '2026-01-02T03:04:05.000Z', updatedAt: '2026-01-02T03:04:05.000Z' }];
+  for (const todos of [stored, [], null, 'broken', [null, { title: 7 }]]) {
+    const file = JSON.stringify({ ...createInitialProject(), todos });
+    setProject(JSON.parse(file));
+    assert.equal(getProject().version, 2);
+    assert.equal(JSON.stringify(getProject()).includes('todos'), false);
+  }
+  assert.deepEqual(toastStore.getToasts(), []);
 });
 
 test('a file binding ends when the document is replaced and names its location', () => {

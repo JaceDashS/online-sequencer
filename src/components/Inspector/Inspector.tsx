@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import styles from './Inspector.module.css';
 import EffectItem from './EffectItem';
-import InspectorTabs from './InspectorTabs';
-import TodoPanel from './TodoPanel';
 import { getProject, addEffectToTrack, removeEffectFromTrack, updateEffectInTrack, reorderEffectsInTrack, addEffectToMaster, removeEffectFromMaster, updateEffectInMaster, reorderEffectsInMaster, subscribeToTrackChanges, subscribeToProjectChanges } from '../../store/projectStore';
 import { editEffects } from '../../store/actions/userEdits';
 import { findTrackById } from '../../store/projectState';
@@ -275,10 +273,7 @@ const Inspector: React.FC<InspectorProps> = ({ selectedTrackId }) => {
       <div className={styles.inspectorHeader}>
         <h3 className={styles.inspectorTitle}>Inspector</h3>
       </div>
-      <InspectorTabs
-        effects={<div className={styles.inspectorContent}>{effectsContent}</div>}
-        todo={<TodoPanel />}
-      />
+      <div className={styles.inspectorContent}>{effectsContent}</div>
     </div>
   );
 };

@@ -265,4 +265,13 @@
 - Test — [song-storage-tests.ts](../../../../scripts/unit-tests/song-storage-tests.ts) — names allow only the three song paths and make folder names safe · the desktop process reads and writes only inside folders it granted, with fixed names
 - Test — [project-folder.spec.ts](../../../../e2e/project-folder.spec.ts) — the desktop app saves through the folder calls of the main process
 
+## Removed Todo Field
+
+- Input — `todos`가 든(정상, 빈 배열, `null`, 깨진 값) 파일, 복구 사본, 이전 버전 호스트의 상태
+- Steps — 파일을 열고, 사본을 복구하고, 게스트가 상태를 적용한다. 호스트는 그런 파일을 연 뒤 게스트에게 상태를 보낸다.
+- Result — 알림과 오류 없이 파일의 버전 그대로 열리고, 프로젝트와 보낸 상태에 `todos`가 없다.
+- Test — [project-file-tests.ts](../../../../scripts/unit-tests/project-file-tests.ts) — a song saved with the removed todo list opens without a warning, in its version, and drops it
+- Test — [project-recovery-tests.ts](../../../../scripts/unit-tests/project-recovery-tests.ts) — a recovery copy with the removed todo list is offered, loads without a warning and drops it
+- Test — [sync-tests](../../../../scripts/sync-tests/index.ts) — the removed todo list is neither sent to a room nor kept from an older host
+
 [Specification](../../../specs/app/30-project-save-load-specification.md#song-folder) · [Design](../../../design/app/30-project-save-load-specification.md#song-folder-storage)

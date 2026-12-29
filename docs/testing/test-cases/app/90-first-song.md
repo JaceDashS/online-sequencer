@@ -89,10 +89,10 @@
 
 ## Keys In Owned Areas
 
-- Input: Focus in the Todo tab or a text field, or an open save dialog.
+- Input: Focus on an open toolbar menu or a text field, or an open save dialog.
 - Steps: Press 2 and `?`.
 - Result: The draw tool and the shortcut window do not change.
-- Test: `e2e/first-song.spec.ts`, "the new keys stay out of the Todo tab, text fields and open dialogs".
+- Test: `e2e/first-song.spec.ts`, "the new keys stay out of toolbar menus, text fields and open dialogs".
 
 ## Desktop Demo Song
 

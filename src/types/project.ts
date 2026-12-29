@@ -68,8 +68,6 @@ export interface Project {
   exportRangeMeasureStart?: number | null;
   /** Export 범위 끝 (마디 기준) */
   exportRangeMeasureEnd?: number | null;
-  /** 프로젝트 Todo. 배열 순서가 사용자가 정한 순서입니다. 협업에서 공유하지 않습니다. */
-  todos?: ProjectTodo[];
   /** 곡에 딸린 소리 파일의 목록입니다. 소리 데이터는 담지 않습니다. 소리가 없으면 필드가 없습니다. */
   audioFiles?: ProjectAudioFile[];
   /** 곡과 함께 저장하는 설정. 필드가 없거나 값이 잘못되면 기본값을 씁니다. */
@@ -122,15 +120,6 @@ export interface ProjectAudioFile {
   /** 채널 하나의 샘플 수. 길이(초)는 frames / sampleRate 입니다. */
   frames: number;
   byteLength: number;
-}
-
-export interface ProjectTodo {
-  id: string;
-  title: string;
-  completed: boolean;
-  /** ISO 8601 UTC 문자열 */
-  createdAt: string;
-  updatedAt: string;
 }
 
 /**

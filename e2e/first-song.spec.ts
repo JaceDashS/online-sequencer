@@ -316,7 +316,7 @@ test.describe('on a touch screen', () => {
   });
 });
 
-test('the new keys stay out of the Todo tab, text fields and open dialogs', async ({ page }) => {
+test('the new keys stay out of toolbar menus, text fields and open dialogs', async ({ page }) => {
   await importQaProject(page);
   const draw = page.getByRole('button', { name: 'Draw', exact: true });
   const help = page.getByRole('dialog', { name: 'Shortcuts and gestures' });
@@ -327,14 +327,18 @@ test('the new keys stay out of the Todo tab, text fields and open dialogs', asyn
     await expect(help).toHaveCount(0);
   };
 
-  await page.getByRole('tab', { name: 'Todo' }).click();
+  const fileMenu = page.getByTitle('File operations', { exact: true });
+  await fileMenu.focus();
+  await page.keyboard.press('Enter');
+  await expect(fileMenu).toHaveAttribute('aria-expanded', 'true');
   await unchanged();
-  await page.getByRole('button', { name: /^All/ }).click();
+  await page.keyboard.press('Escape');
+  const bpm = page.locator('input[inputmode="numeric"]').first();
+  await bpm.click();
   await unchanged();
-  await page.getByRole('textbox', { name: 'New todo' }).click();
-  await unchanged();
+  await page.keyboard.press('Escape');
+  await bpm.blur();
 
-  await page.getByRole('tab', { name: 'Effects' }).click();
   await page.keyboard.press('Control+s');
   const name = page.getByRole('dialog').getByRole('textbox');
   await expect(name).toBeFocused();

@@ -1,10 +1,12 @@
+> Archived 2026-12-29: The project Todo list was removed at the user's request. No replacement.
+
 # Project Todo
 
 곡마다 할 일 목록을 둔다. 목록은 프로젝트 파일에 함께 저장되며, 협업 룸에서는 공유하지 않는다.
 
 - 설계: [Project Todo](../../design/app/80-project-todo.md)
 - 테스트 케이스: [Project Todo](../../testing/test-cases/app/80-project-todo.md)
-- 파일 저장과 불러오기: [Project Save Load Specification](30-project-save-load-specification.md)
+- 파일 저장과 불러오기: [Project Save Load Specification](../../../specs/app/30-project-save-load-specification.md)
 
 ## Data
 
@@ -36,7 +38,7 @@
 
 - 추가, 이름 바꾸기, 완료 전환, 순서 이동, 삭제를 할 수 있다.
 - 이름 바꾸기와 완료 전환은 `updatedAt`을 갱신한다. 순서 이동은 갱신하지 않는다. 바뀐 것이 없는 호출은 아무 일도 하지 않는다.
-- Todo 편집은 사용자 편집이다. 저장 파일과 [복구 사본](70-project-recovery.md)에 들어간다. 협업 게스트의 화면은 복구 사본을 만들지 않으므로 방 안에서 게스트가 쓴 목록도 파일로 저장해야 남는다.
+- Todo 편집은 사용자 편집이다. 저장 파일과 [복구 사본](../../../specs/app/70-project-recovery.md)에 들어간다. 협업 게스트의 화면은 복구 사본을 만들지 않으므로 방 안에서 게스트가 쓴 목록도 파일로 저장해야 남는다.
 - 노트와 파트의 실행 취소와 다시 실행은 Todo를 다루지 않으며, Todo 편집은 그 히스토리를 지우거나 바꾸지 않는다.
 - Todo 편집은 재생, 타임라인, MIDI 에디터, 믹서를 다시 만들지 않는다.
 

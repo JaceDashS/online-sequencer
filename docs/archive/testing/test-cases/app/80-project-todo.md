@@ -1,3 +1,5 @@
+> Archived 2026-12-29: The project Todo list was removed at the user's request. No replacement.
+
 # Project Todo
 
 - Spec: [Project Todo](../../../specs/app/80-project-todo.md)

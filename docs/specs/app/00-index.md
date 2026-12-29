@@ -7,7 +7,6 @@
 - [Desktop HTTP](50-desktop-http.md) — Cancellation and deadlines for Electron requests.
 - [Color Theme](60-color-theme.md) — Dark and light theme requirements
 - [Project Recovery](70-project-recovery.md) — Local copy of unsaved work and the offer at the next start.
-- [Project Todo](80-project-todo.md) — Todo list saved with the project and kept out of rooms.
 - [First Song](90-first-song.md) — Making a first loop without instructions
 - [Undo History](95-undo-history.md) — Track, tempo and mixer changes in one undo order.
 - [Feedback Dialogs](98-feedback-dialogs.md) — In app feedback writing and motion preferences

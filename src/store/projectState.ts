@@ -10,10 +10,8 @@ import { notifyProjectChange, notifyTrackChange } from './projectEvents';
 import { checkAndUpdatePartyTime } from '../utils/partyTime';
 import { clearProjectNoteHistory } from './history/noteHistory';
 import { clearProjectPartHistory } from './history/partHistory';
-import { repairTodos } from '../domain/todos';
 import { repairAudioFiles } from '../domain/sounds';
 import { isAudioTrack, repairAudioClips } from '../domain/audio/audioClips';
-import { generateUUID } from '../core/sync/utils/uuid';
 import { showWarning } from '../utils/toastStore';
 import { normalizeLoadedRange } from '../domain/songRange';
 // import { preloadPlaybackSamples } from '../utils/audioPreload';
@@ -113,7 +111,6 @@ export const getProject = (): Project => {
 export const setProject = (project: Project, skipMigration = false): void => {
   const projectToLoad = prepareProjectForLoad(project, skipMigration);
 
-  const droppedTodos = repairProjectTodos(projectToLoad);
   repairProjectAudioFiles(projectToLoad);
   const droppedAudio = repairProjectAudioTracks(projectToLoad);
 
@@ -141,11 +138,6 @@ export const setProject = (project: Project, skipMigration = false): void => {
   } finally {
     replacing = false;
   }
-  if (droppedTodos !== 0) {
-    showWarning(droppedTodos === null
-      ? 'The Todo list in this project could not be read and was left empty.'
-      : `${droppedTodos} unreadable Todo ${droppedTodos === 1 ? 'item was' : 'items were'} left out of this project.`, 10000);
-  }
   if (droppedAudio > 0) {
     showWarning(`${droppedAudio} unreadable audio ${droppedAudio === 1 ? 'item was' : 'items were'} left out of this project.`, 10000);
   }
@@ -155,21 +147,6 @@ export const setProject = (project: Project, skipMigration = false): void => {
   // 파티타임 확인 (프로젝트 로드 시)
   void Promise.resolve().then(checkAndUpdatePartyTime);
 };
-
-/**
- * 깨진 Todo가 곡을 여는 것을 막지 않도록 검증과 따로 고칩니다.
- * 확인만 하는 checkLoadableProject에서 고치면 버린 수를 알릴 수 없으므로 setProject에서만 부릅니다.
- */
-function repairProjectTodos(project: Project): number | null {
-  const value: unknown = project.todos;
-  if (value === undefined || value === null) {
-    delete project.todos;
-    return 0;
-  }
-  const { todos, dropped } = repairTodos(value, generateUUID, new Date().toISOString());
-  project.todos = todos;
-  return dropped;
-}
 
 /** 파일 이름으로 쓰이는 값이 있으므로 형식이 어긋난 항목은 버립니다. */
 function repairProjectAudioFiles(project: Project): void {
@@ -236,6 +213,8 @@ function prepareProjectForLoad(project: Project, skipMigration: boolean): Projec
   validateProjectForLoad(projectToLoad);
   projectToLoad.timing.tempoMap = normalizeTempoMap(projectToLoad.timing.tempoMap);
   normalizeLoadedRange(projectToLoad);
+  // 없앤 기능인 todo 목록은 다시 저장하거나 방에 보내지 않도록 여기에서 버립니다.
+  delete (projectToLoad as Project & { todos?: unknown }).todos;
   return projectToLoad;
 }
 

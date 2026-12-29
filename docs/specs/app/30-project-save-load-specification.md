@@ -155,7 +155,7 @@ interface Track {
 }
 ```
 
-#### 5. 프로젝트 Todo
+#### 5. Song Settings
 ```typescript
 {
   settings?: {        // 선택 필드. [Settings](../audio/80-audio-settings.md)
@@ -164,10 +164,9 @@ interface Track {
     autoScheduleAhead?: boolean;
     pianoNoteSpreadMs?: number;
   };
-  todos?: ProjectTodo[];   // 선택 필드. 없으면 빈 목록
 }
 ```
-항목의 형식, 상한, 깨진 데이터 처리는 [Project Todo](80-project-todo.md)를 따른다. MIDI 파일에는 저장하지 않으며, 깨진 `todos`는 로드를 거절하는 사유가 아니다.
+없앤 기능의 `todos` 필드가 든 파일은 값이 깨졌어도 알림 없이 파일의 버전 그대로 열립니다. 필드는 불러올 때 버리므로 다시 저장하거나 방에 보내지 않습니다. 복구 사본과 이전 버전 호스트에게 받은 프로젝트도 같습니다.
 
 ### MIDI에 저장되는 데이터
 
@@ -195,7 +194,6 @@ erDiagram
     
     SavedProject {
         string midiFileName
-        array todos
     }
     Track {
         string id

@@ -4,8 +4,6 @@ import { setDebugLogBufferSize as setDebugLogBufferSizeInLogger } from '../utils
 import { UI_CONSTANTS } from '../constants/ui';
 import { setPlaybackTime } from '../utils/playbackTimeStore';
 
-export type InspectorTab = 'effects' | 'todo';
-
 /**
  * UI 상태 타입 정의
  * DAW 애플리케이션의 전역 UI 상태를 관리합니다.
@@ -20,8 +18,6 @@ export interface UIState {
   trackListWidth: number;
   inspectorWidth: number;
   mixerHeight: number;
-  /** Inspector를 숨겼다가 다시 열어도 남는 탭 */
-  inspectorTab: InspectorTab;
   
   // 줌 및 스크롤
   pixelsPerSecond: number;
@@ -88,7 +84,6 @@ export interface UIActions {
   
   setTrackListWidth: (width: number) => void;
   setInspectorWidth: (width: number) => void;
-  setInspectorTab: (tab: InspectorTab) => void;
   setMixerHeight: (height: number) => void;
   
   setPixelsPerSecond: (value: number) => void;
@@ -147,7 +142,6 @@ export type UIAction =
   // 패널 크기
   | { type: 'SET_TRACK_LIST_WIDTH'; payload: number }
   | { type: 'SET_INSPECTOR_WIDTH'; payload: number }
-  | { type: 'SET_INSPECTOR_TAB'; payload: InspectorTab }
   | { type: 'SET_MIXER_HEIGHT'; payload: number }
   
   // 줌 및 스크롤
@@ -269,7 +263,6 @@ const initialState: UIState = {
   showMixer: true,
   trackListWidth: 250,
   inspectorWidth: 250, 
-  inspectorTab: 'effects',
   mixerHeight: 400,
   pixelsPerSecond: 50,
   trackHeights: new Map(),
@@ -323,8 +316,6 @@ const uiReducer = (state: UIState, action: UIAction): UIState => {
       return { ...state, trackListWidth: action.payload };
     case 'SET_INSPECTOR_WIDTH':
       return { ...state, inspectorWidth: action.payload };
-    case 'SET_INSPECTOR_TAB':
-      return { ...state, inspectorTab: action.payload };
     case 'SET_MIXER_HEIGHT':
       return { ...state, mixerHeight: action.payload };
     
@@ -503,9 +494,6 @@ export const UIProvider: React.FC<UIProviderProps> = ({ children }) => {
     }, []),
     setInspectorWidth: useCallback((width: number) => {
       dispatch({ type: 'SET_INSPECTOR_WIDTH', payload: width });
-    }, []),
-    setInspectorTab: useCallback((tab: InspectorTab) => {
-      dispatch({ type: 'SET_INSPECTOR_TAB', payload: tab });
     }, []),
     setMixerHeight: useCallback((height: number) => {
       dispatch({ type: 'SET_MIXER_HEIGHT', payload: height });

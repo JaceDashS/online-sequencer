@@ -355,10 +355,6 @@ export class SyncManager {
       this.waitingParts.clear();
       this.waitingCount = 0;
       this.removedTracks.clear();
-      // Todo는 공유하지 않습니다. 받은 목록은 버리고, 처음에는 빈 목록으로, 다시 받을 때는 게스트가 쓴 것을 둡니다.
-      const localTodos = this.hasHostBaseline ? getProject().todos : undefined;
-      delete project.todos;
-      if (localTodos) project.todos = localTodos;
       const own = readSettings(getProject());
       const settings = { ...readSettings(project) };
       for (const key of LOCAL_SETTING_KEYS) {
@@ -1070,7 +1066,6 @@ export class SyncManager {
         return null;
       }
 
-      case 'todos':
       case 'settings':
         // 공유하지 않으므로 메시지도 '공유할 수 없었다'는 경고도 만들지 않는다.
         return null;
@@ -1233,7 +1228,6 @@ export class SyncManager {
     }
 
     delete serialized.masterVolume;
-    delete serialized.todos;
     delete serialized.exportRangeMeasureStart;
     delete serialized.exportRangeMeasureEnd;
     // 재생 설정은 각자의 것이다.

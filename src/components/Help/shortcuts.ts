@@ -139,13 +139,4 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       ['Arrow Up or Down on an effect', 'Reorder the effect'],
     ],
   },
-  {
-    title: 'Inspector tabs',
-    items: [
-      ['Arrow Left or Right on a tab', 'Switch between Effects and Todo'],
-      ['Home or End on a tab', 'Go to the first or last tab'],
-      ['Enter in the Todo fields', 'Add or save a todo'],
-      ['Escape while editing a todo', 'Cancel the edit'],
-    ],
-  },
 ];

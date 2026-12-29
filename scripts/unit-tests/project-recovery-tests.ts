@@ -14,6 +14,7 @@ import { updateTrack, addEffectToTrack } from '../../src/store/actions/trackActi
 import { addNoteToMidiPart } from '../../src/store/actions/noteActions';
 import { addMidiPart, updateMidiPart } from '../../src/store/midiPartActions';
 import { undoMidiPart, redoMidiPart } from '../../src/store/projectStore';
+import { toastStore } from '../../src/utils/toastStore';
 import type { Project } from '../../src/types/project';
 
 const note = (startTick: number) => ({ startTick, durationTicks: 120, note: 60, velocity: 100 });
@@ -340,6 +341,21 @@ test('offers only closed pages, newest first, and keeps three', async () => {
   offers.later();
   assert.equal(state.released, true);
   assert.deepEqual((await backend.list()).map(key => key.copyId).sort(), ['c.1', 'd.1', 'me.1', 'open.1']);
+});
+
+test('a recovery copy with the removed todo list is offered, loads without a warning and drops it', async () => {
+  for (const todos of [[{ id: 'a', title: 'a', completed: false }], 'broken']) {
+    const { backend } = setup();
+    await write(backend, 'a.1', 1, { ...project(2), todos } as Project, 0);
+    const { offers, unreadable } = offersFor(backend, presenceOf().presence);
+    assert.ok(await offers.start());
+    const recovered = await offers.take();
+    setProject(recovered!);
+    assert.equal(getProject().version, 2);
+    assert.equal('todos' in getProject(), false);
+    assert.equal(unreadable(), 0);
+  }
+  assert.deepEqual(toastStore.getToasts(), []);
 });
 
 test('falls back to the previous copy, reports an unreadable one once, and leaves newer formats alone', async () => {

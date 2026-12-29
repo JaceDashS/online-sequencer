@@ -56,8 +56,6 @@ export type ProjectChangeEvent =
   | { type: 'track'; trackId?: string }
   | { type: 'midiPart'; partId?: string }
   | { type: 'audioClip'; clipId: string }
-  /** Todo 목록이 바뀌었다. 음악 데이터는 그대로이므로 재생과 화면은 다시 만들 것이 없다. */
-  | { type: 'todos' }
   /** 소리 파일 목록이 늘었다. 음악 데이터는 그대로다. */
   | { type: 'sounds' }
   /** 곡의 설정이 바뀌었다. 음악 데이터는 그대로다. */
