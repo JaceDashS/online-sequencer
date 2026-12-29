@@ -70,11 +70,11 @@ async function heldDrag(
   page: Page, from: () => Promise<{ x: number; y: number }>, dx: number, dy = 0, release = () => page.mouse.up(),
   keys: { ctrlKey?: boolean; altKey?: boolean } = {},
 ): Promise<number> {
-  const first = await from();
-  // 화면 밖을 누르면 타임라인을 끄는 것이 아니므로 확인합니다.
+  // 화면 밖을 누르면 타임라인을 끄는 것이 아니므로, 대상이 흘러 들어올 때까지 기다립니다.
   const area = await view(page);
+  await expect.poll(async () => (await from()).x).toBeLessThan(area.x + area.width - 20);
+  const first = await from();
   expect(first.x).toBeGreaterThan(area.x);
-  expect(first.x).toBeLessThan(area.x + area.width);
   // 위치를 읽고 누르는 사이에 화면이 흘러 좁은 손잡이를 빗나갑니다. 그래서 첫 누름은 화면을 멈추는 데만 쓰고
   // 편집기에는 전하지 않습니다. 멈춘 화면에서 자리를 다시 읽어 누름을 전하고, 나머지는 실제 마우스로 끕니다.
   await page.evaluate(() => window.addEventListener('mousedown', event => event.stopImmediatePropagation(), { capture: true, once: true }));
