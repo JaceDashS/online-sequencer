@@ -68,15 +68,26 @@ async function playCentered(page: Page, extra: object = {}): Promise<void> {
  */
 async function heldDrag(
   page: Page, from: () => Promise<{ x: number; y: number }>, dx: number, dy = 0, release = () => page.mouse.up(),
+  keys: { ctrlKey?: boolean; altKey?: boolean } = {},
 ): Promise<number> {
-  // 대상이 화면과 함께 움직이므로, 위치를 읽는 순간과 누르는 순간의 차이는 4px 안팎입니다.
-  const at = await from();
+  const first = await from();
   // 화면 밖을 누르면 타임라인을 끄는 것이 아니므로 확인합니다.
   const area = await view(page);
-  expect(at.x).toBeGreaterThan(area.x);
-  expect(at.x).toBeLessThan(area.x + area.width);
-  await page.mouse.move(at.x, at.y);
+  expect(first.x).toBeGreaterThan(area.x);
+  expect(first.x).toBeLessThan(area.x + area.width);
+  // 위치를 읽고 누르는 사이에 화면이 흘러 좁은 손잡이를 빗나갑니다. 그래서 첫 누름은 화면을 멈추는 데만 쓰고
+  // 편집기에는 전하지 않습니다. 멈춘 화면에서 자리를 다시 읽어 누름을 전하고, 나머지는 실제 마우스로 끕니다.
+  await page.evaluate(() => window.addEventListener('mousedown', event => event.stopImmediatePropagation(), { capture: true, once: true }));
+  await page.mouse.move(first.x, first.y);
   await page.mouse.down();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+  const at = await from();
+  await page.mouse.move(at.x, at.y);
+  await page.evaluate(({ x, y, keys }) => {
+    document.elementFromPoint(x, y)!.dispatchEvent(new MouseEvent('mousedown', {
+      bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0, buttons: 1, detail: 1, ...keys,
+    }));
+  }, { ...at, keys });
   const held = await scrollLeft(page);
   await page.mouse.move(at.x + dx, at.y + dy, { steps: 8 });
   await page.waitForTimeout(1000);
@@ -110,7 +121,7 @@ test('a moved part lands where it is released', async ({ page }) => {
 test('a duplicated part lands where it is released', async ({ page }) => {
   await playCentered(page);
   await page.keyboard.down('Control');
-  await heldDrag(page, middleOf(page.locator('[data-part-id="target"]')), 200);
+  await heldDrag(page, middleOf(page.locator('[data-part-id="target"]')), 200, 0, undefined, { ctrlKey: true });
   await page.keyboard.up('Control');
   const copies = (await stored(page)).midiParts.filter(item => item.trackId === 'qa-track-1');
   expect(copies).toHaveLength(2);
@@ -173,7 +184,7 @@ test('a range drawn on the ruler starts and ends at the pointer', async ({ page 
   const rulerY = async () => (await view(page)).y - 20;
   await page.keyboard.down('Control');
   await page.keyboard.down('Alt');
-  await heldDrag(page, atContent(page, 6 * PPS + 5, rulerY), 3 * PPS);
+  await heldDrag(page, atContent(page, 6 * PPS + 5, rulerY), 3 * PPS, 0, undefined, { ctrlKey: true, altKey: true });
   await page.keyboard.up('Alt');
   await page.keyboard.up('Control');
   const range = page.locator('[data-song-range]');
