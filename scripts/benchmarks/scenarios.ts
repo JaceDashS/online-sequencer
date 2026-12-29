@@ -58,7 +58,7 @@ export function runLoad(options: RunOptions, meters?: MeterMode): Promise<RunRes
     // 설정 창의 Level meters는 믹서를 그대로 두고 미터만 끈다.
     if (meters === 'off') {
       await page.getByTitle('File operations').click();
-      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await page.getByTitle('File operations').locator('..').getByRole('button', { name: 'Settings', exact: true }).click();
       await page.getByRole('button', { name: 'Advanced', exact: true }).click();
       await page.getByRole('checkbox', { name: 'Level meters' }).uncheck();
       await page.getByRole('button', { name: 'Close settings' }).click();

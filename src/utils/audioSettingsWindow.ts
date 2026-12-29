@@ -1,4 +1,4 @@
-/** 설정 창은 File 메뉴, MIDI 메뉴, 버퍼 안내에서 함께 엽니다. */
+/** 설정 창은 툴바 버튼, File 메뉴, MIDI 메뉴, 버퍼 안내에서 함께 엽니다. */
 let open = false;
 const listeners = new Set<() => void>();
 const midiMenuListeners = new Set<() => void>();

@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { importQaProject, test } from './fixtures/sequencer';
+import { importQaProject, test, fileMenuSettings } from './fixtures/sequencer';
 
 // 진폭을 직접 정하려고 분석기 읽기를 바꾼다. 왼쪽과 오른쪽은 분배기의 출력 번호로 구별한다.
 const stubAnalysers = () => {
@@ -161,7 +161,7 @@ test('the meter switch removes and restores the meters during playback', async (
   await setLevels(page, 0.45);
   await expect(master(page, 'left')).toHaveAttribute('data-bars', '9');
   await page.getByTitle('File operations').click();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await fileMenuSettings(page).click();
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
   const toggle = page.getByRole('checkbox', { name: 'Level meters' });
 

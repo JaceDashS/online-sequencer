@@ -4,6 +4,7 @@
 - Output: Product views without creator About navigation.
 - Code: [SettingsFooter.tsx](../../../src/components/AudioSettings/SettingsFooter.tsx), [app.ts](../../../src/constants/app.ts).
 - Implementation: The Settings window footer shows `APP_VERSION`, the About Developer link (`getSiteUrl()` or https://jace-s.com, path `/about`, new tab) and the Feedback button ([Settings Design](../audio/80-audio-settings.md#footer)).
+- The toolbar gear opens the window ([Settings Design](../audio/80-audio-settings.md#toolbar-button)).
 - Spec: [Navigation](../../specs/app/10-navigation.md).
 - Architecture: [Overview](../playback/15-playback-architecture.md).
 - Scenarios: [Navigation](../../testing/test-cases/app/10-navigation.md).

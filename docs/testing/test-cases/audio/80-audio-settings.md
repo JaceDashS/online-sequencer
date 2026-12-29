@@ -199,3 +199,10 @@
 - Steps: Feedback을 눌러 글을 쓰고 Tab, Shift+Tab, Escape를 누른다.
 - Result: 설정 창은 닫히고 의견 창이 키 입력을 받는다. 닫으면 편집 단축키가 다시 듣고, 보내지 않은 글은 남지 않는다.
 - Test: [settings.spec.ts](../../../../e2e/settings.spec.ts) → "Feedback closes Settings, takes the keyboard and gives it back to the editor"
+
+## Toolbar Button
+
+- Input: 1440x1000의 QA 프로젝트
+- Steps: 톱니바퀴를 눌러 닫고 Space를 누른다. Tab으로 버튼에 와서 Enter와 Space로 열고 Escape로 닫는다. 창에서 Feedback을 열었다가 닫는다.
+- Result: 창이 열리고 닫을 때마다 버튼으로 포커스가 돌아온다. 마우스로 연 뒤의 Space는 재생하고, 키보드로 온 버튼에서는 창을 연다.
+- Test: [settings.spec.ts](../../../../e2e/settings.spec.ts) → "the toolbar gear opens Settings and takes the focus back, also after Feedback"

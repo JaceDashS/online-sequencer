@@ -1,6 +1,6 @@
 # Product Navigation
 
-The version, About Developer and Feedback are in the footer of the [Settings window](../audio/80-audio-settings.md#footer). The main screen shows none of them. About Developer opens the about page of the main site (https://jace-s.com/about by default) in a separate tab.
+The version, About Developer and Feedback are in the footer of the [Settings window](../audio/80-audio-settings.md#footer). The main screen shows none of them; the gear button at the top right of the toolbar opens that window. About Developer opens the about page of the main site (https://jace-s.com/about by default) in a separate tab.
 
 - Design: [Navigation](../../design/app/10-navigation.md).
 

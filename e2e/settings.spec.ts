@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
 import { APP_VERSION } from '../src/constants/app';
 import { routeSession } from './fixtures/session';
-import { importQaProject, test } from './fixtures/sequencer';
+import { importQaProject, test, fileMenuSettings } from './fixtures/sequencer';
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Settings', exact: true });
 const advanced = (page: Page) => dialog(page).getByRole('button', { name: 'Advanced', exact: true });
@@ -14,7 +14,7 @@ const follows = (page: Page) => checkbox(page, 'Timeline follows song changes');
 
 async function openSettings(page: Page): Promise<void> {
   await page.getByTitle('File operations').click();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await fileMenuSettings(page).click();
   await expect(dialog(page)).toBeVisible();
 }
 
@@ -227,4 +227,45 @@ test('Feedback closes Settings, takes the keyboard and gives it back to the edit
   await openSettings(page);
   await dialog(page).getByRole('button', { name: 'Feedback', exact: true }).click();
   await expect(text).toHaveValue('');
+});
+
+test('the toolbar gear opens Settings and takes the focus back, also after Feedback', async ({ page }) => {
+  await importQaProject(page);
+  const gear = page.getByTitle('Settings', { exact: true });
+  const playing = page.getByRole('button', { name: 'Pause', exact: true });
+  await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(1);
+  await expect(gear).toHaveAccessibleName('Settings');
+
+  await gear.click();
+  await expect(dialog(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Close settings' }).click();
+  await expect(gear).toBeFocused();
+  // 마우스로 연 뒤의 Space는 창을 다시 열지 않고 재생한다.
+  await page.keyboard.press('Space');
+  await expect(playing).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.keyboard.press('Space');
+  await expect(playing).toHaveCount(0);
+
+  await page.getByTitle('Keyboard shortcuts and mouse gestures (?)').focus();
+  for (let i = 0; i < 3 && !await gear.evaluate(element => element === document.activeElement); i++) {
+    await page.keyboard.press('Tab');
+  }
+  for (const key of ['Enter', 'Space']) {
+    await expect(gear).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(dialog(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(gear).toBeFocused();
+  }
+  await expect(playing).toHaveCount(0);
+
+  await gear.click();
+  await page.getByTitle('Send feedback', { exact: true }).click();
+  const feedback = page.getByRole('dialog').filter({ has: page.locator('textarea') });
+  await expect(feedback).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(feedback).toHaveCount(0);
+  await expect(gear).toBeFocused();
 });

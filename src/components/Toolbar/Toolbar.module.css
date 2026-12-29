@@ -4,7 +4,7 @@
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  padding: 8px 20px 8px 20px;
+  padding: 8px 10px;
   transition: background-color 0.3s ease, border-color 0.3s ease;
 }
 
@@ -51,7 +51,8 @@
   justify-content: flex-end;
   flex: 1 1 0;
   min-width: max-content;
-  gap: 8px;
+  /* 여백과 간격을 줄여 설정 버튼의 폭을 벌고, 줄이 바뀌는 화면 폭을 그대로 둔다. */
+  gap: 4px;
 }
 
 .toolbarBottomRight {

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { test } from './fixtures/sequencer';
+import { test, fileMenuSettings } from './fixtures/sequencer';
 
 test('a QA note survives later server checks', async ({ page }) => {
   await page.route('**/health', (route) => route.abort());
@@ -23,7 +23,7 @@ test('a QA note survives later server checks', async ({ page }) => {
 test('setting inputs show the value in effect', async ({ page }) => {
   await page.goto('/');
   await page.getByTitle('File operations').click();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await fileMenuSettings(page).click();
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
   const input = (name: string) => page.getByRole('spinbutton', { name });
   const commit = async (name: string, value: string) => {

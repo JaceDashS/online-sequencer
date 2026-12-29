@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { importQaProject, test } from './fixtures/sequencer';
+import { importQaProject, test, fileMenuSettings } from './fixtures/sequencer';
 
 const MINIMUM_CONTRAST = 4.5;
 
@@ -184,7 +184,7 @@ test('keeps the Collaboration menu readable in the light theme', async ({ page }
 test('keeps the Feedback dialog readable in the light theme', async ({ page }) => {
   await openInLightTheme(page);
   await page.getByTitle('File operations', { exact: true }).click();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await fileMenuSettings(page).click();
   await expectReadable(page, 'Settings', 'About Developer', 'Feedback');
   await page.getByTitle('Send feedback', { exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();

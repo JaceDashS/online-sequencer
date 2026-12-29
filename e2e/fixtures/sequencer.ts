@@ -43,3 +43,8 @@ export async function importQaProject(page: Page): Promise<void> {
 export function trackHeader(page: Page, name: string) {
   return page.locator('[data-track-id]').filter({ has: page.getByText(name, { exact: true }) });
 }
+
+/** 툴바에도 Settings 버튼이 있으므로 File 메뉴의 항목은 메뉴 안에서 찾습니다. */
+export function fileMenuSettings(page: Page) {
+  return page.getByTitle('File operations', { exact: true }).locator('..').getByRole('button', { name: 'Settings', exact: true });
+}

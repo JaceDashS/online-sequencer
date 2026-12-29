@@ -7,6 +7,7 @@ import CursorModeButton from './CursorModeButton';
 import ZoomControl from './ZoomControl';
 import TimelinePosition from './TimelinePosition';
 import ThemeToggle from './ThemeToggle';
+import SettingsButton from './SettingsButton';
 import AccountButton from './AccountButton';
 import SaveLoadButtons from './SaveLoadButtons';
 import PanelToggleButtons from './PanelToggleButtons';
@@ -134,6 +135,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           <AudioSettingsHost />
           <ShortcutsHelp />
           <AccountButton />
+          <SettingsButton />
           <ThemeToggle />
         </div>
       </div>

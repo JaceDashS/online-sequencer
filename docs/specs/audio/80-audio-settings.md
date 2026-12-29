@@ -7,7 +7,8 @@
 
 ## Window
 
-- File 메뉴와 MIDI 메뉴의 **Settings**로 연다. 로그인이나 관리자 권한이 필요 없다.
+- 툴바 오른쪽 위의 톱니바퀴 버튼(테마 버튼 옆, 이름 `Settings`)을 한 번 누르거나 File 메뉴와 MIDI 메뉴의 **Settings**로 연다. 로그인이나 관리자 권한이 필요 없다.
+- 톱니바퀴 버튼으로 연 창을 닫으면 그 버튼으로 포커스가 돌아온다. 창에서 Feedback을 연 뒤 의견 창을 닫아도 같다. 키보드로 옮겨 온 버튼에서는 Enter와 Space가 창을 열고, 마우스로 연 뒤 돌아온 포커스에서는 Space가 그대로 재생을 토글한다.
 - 기존 대화상자와 같은 모양이며 두 테마를 따른다. Tab은 창 안을 돌고 Escape와 닫기 버튼으로 닫는다. 열려 있는 동안 화면 뒤의 단축키는 듣지 않는다.
 - 항목은 Buffer size, Output device, Input device, MIDI input, Recording offset correction이고, 아래에 [Advanced](#advanced)와 [Administrator](#administrator)가 있다. 맨 아래에는 [Footer](#footer)가 있다.
 

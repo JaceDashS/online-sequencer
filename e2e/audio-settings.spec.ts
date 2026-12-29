@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
-import { importQaProject, test } from './fixtures/sequencer';
+import { importQaProject, test, fileMenuSettings } from './fixtures/sequencer';
 import { pauseButton, playButton } from './fixtures/clock';
 
 test.use({
@@ -49,7 +49,7 @@ const micStates = (page: Page) => page.evaluate(() => (window as unknown as Audi
 
 async function openFromFileMenu(page: Page): Promise<void> {
   await page.getByTitle('File operations').click();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await fileMenuSettings(page).click();
   await expect(dialog(page)).toBeVisible();
 }
 
@@ -98,7 +98,7 @@ test('works with the keyboard and is reachable from the MIDI menu', async ({ pag
   const file = page.getByTitle('File operations');
   await file.focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Settings', exact: true }).press('Enter');
+  await fileMenuSettings(page).press('Enter');
   await expect(dialog(page)).toBeVisible();
   // 포커스는 창 안을 돌고, 뒤의 단축키는 듣지 않는다.
   for (let i = 0; i < 12; i++) {
